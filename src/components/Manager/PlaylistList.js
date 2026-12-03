@@ -93,7 +93,7 @@ class PlaylistList extends Component {
 
     return (
       <div className={classes.grid}>
-        {visibleIndices.map(i => {
+        {visibleIndices.filter(i => playlists[i]).map(i => {
           const playlist = playlists[i];
           const order = selectedIndices.indexOf(i);
           const selected = order > -1;
@@ -107,7 +107,9 @@ class PlaylistList extends Component {
                 {selected ? <span className={classes.badge}>{order + 1}</span> : null}
               </div>
               <div className={classes.name} title={playlist.name}>{playlist.name}</div>
-              <div className={classes.songs}>{getTrackCount(playlist)} songs</div>
+              <div className={classes.songs}>
+                {getTrackCount(playlist)} song{getTrackCount(playlist) === 1 ? '' : 's'}
+              </div>
             </button>
           );
         })}

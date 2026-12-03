@@ -111,13 +111,23 @@ export default class SpotifyPlaylistManager {
    * "Deletes" playlists by removing them from the user's library (Spotify has
    * no real delete; unfollowing is what the Spotify app does too).
    * @param {Array<string>} playlistIds Ids of the playlists to remove.
-   * @returns {Promise} Resolves when done, rejects with a status code.
+   * @returns {Promise} Resolves with the removed ids. On failure rejects with
+   * { status, removedIds } where removedIds were removed before the error.
    */
   static async deletePlaylists(playlistIds) {
-    const uris = playlistIds.map(id => 'spotify:playlist:' + id);
+    const uris = Array.from(new Set(playlistIds)).map(id => 'spotify:playlist:' + id);
+    const removedIds = [];
     for (const chunk of this.divideArray(uris, URIS_PER_LIBRARY_REQUEST)) {
       const params = new URLSearchParams({ uris: chunk.join(',') });
-      await this.request(BASE_URL + 'me/library?' + params, { method: 'DELETE' });
+      try {
+        await this.request(BASE_URL + 'me/library?' + params, { method: 'DELETE' });
+      } catch (status) {
+        // Earlier batches were already removed: report them so the UI can
+        // update instead of pretending nothing happened.
+        const error = { removedIds, status };
+        throw error;
+      }
+      chunk.forEach(uri => removedIds.push(uri.split(':').pop()));
       // Keep the cached list in sync with what was removed so far.
       const removed = new Set(chunk.map(uri => uri.split(':').pop()));
       if (this.playlistListCache) {
@@ -125,6 +135,7 @@ export default class SpotifyPlaylistManager {
       }
       removed.forEach(id => this.forgetPlaylistSongs(id));
     }
+    return removedIds;
   }
 
   static fetchPlaylistById(id) {

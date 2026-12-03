@@ -15,7 +15,16 @@ import PlaylistList from '../components/Manager/PlaylistList';
 import SessionState from '../components/SessionState';
 import { SHARED_STYLES as S } from '../utils/sharedStyles';
 import SpotifyPlaylistManager from '../utils/Spotify/SpotifyPlaylistManager';
-import { filterDeletedPlaylists, getTrackCount, SOFT_MONTH_MATCH } from '../utils/helpers';
+import { getTrackCount, SOFT_MONTH_MATCH } from '../utils/helpers';
+import {
+  addPlaylistToTop,
+  buildMergedUris,
+  describeMergeResult,
+  isPlaylistReadable,
+  normalizePlaylistDetails,
+  removePlaylistsById,
+  selectAll,
+} from '../utils/playlistOps';
 
 /**
  * This is preferred over using an external css file for styling because React
@@ -65,6 +74,29 @@ const styles = () => ({
     color: S.WHITE,
     '&:hover': { borderColor: S.DARK },
     '& $chipDot': { backgroundColor: S.ACCENT },
+  },
+  confirmBox: {
+    backgroundColor: 'rgba(229, 72, 77, 0.06)',
+    border: '1px solid rgba(229, 72, 77, 0.35)',
+    borderRadius: 14,
+    marginTop: 18,
+    padding: 16,
+  },
+  confirmButtons: {
+    display: 'flex',
+    gap: 8,
+    justifyContent: 'flex-end',
+    marginTop: 14,
+  },
+  confirmText: {
+    color: S.MUTED,
+    fontSize: 13,
+    lineHeight: 1.5,
+    marginTop: 6,
+  },
+  confirmTitle: {
+    fontSize: 15,
+    fontWeight: 800,
   },
   dangerButton: {
     backgroundColor: S.DANGER,
@@ -144,6 +176,11 @@ const styles = () => ({
   messageError: {
     backgroundColor: 'rgba(229, 72, 77, 0.10)',
     color: '#b3262b',
+  },
+  messageWarning: {
+    backgroundColor: '#fff6e5',
+    color: '#8a5300',
+    fontWeight: 500,
   },
   messageSuccess: {
     backgroundColor: S.ACCENT_TINT,
@@ -252,6 +289,7 @@ class Manager extends Component {
   componentWillUnmount = () => {
     this.unmounted = true;
     clearInterval(this.loadingInterval);
+    Object.values(this.messageTimers || {}).forEach(clearTimeout);
   }
 
   componentDidMount = () => {
@@ -275,19 +313,16 @@ class Manager extends Component {
       if (this.unmounted) {
         return;
       }
-      this.setState({
+      this.clearLoadingInterval();
+      this.setState(state => ({
         fetchedAt: data.fetchedAt,
         playlists: data['playlists'],
         songs: data['songs'],
         // Indices of the playlists that have been selected.
         selectedIndices: [],
         // Indices of the playlists that are currently visible (through filtering).
-        visibleIndices: [],
-      }, () => {
-        // Show all playlists (or apply the current filter).
-        this.clearLoadingInterval();
-        this.filterPlaylists();
-      });
+        visibleIndices: this.visibleFor(data['playlists'], state),
+      }));
     }).catch(error => {
       this.clearLoadingInterval();
       if (!this.unmounted) {
@@ -304,80 +339,107 @@ class Manager extends Component {
   }
 
   /**
-   * Creates a playlist with the given settings and adds the selected songs to
-   * it.
+   * Creates a playlist with the given settings and adds the selected
+   * playlists' songs to it, in selection order.
    */
-  createPlaylist = () => {
-    // Values set by the user in the options tab
-    let name = document.getElementById('playlistNameInput').value;
-    name = name === '' ? 'New Playlist' : name;
-    const desc = document.getElementById('playlistDescriptionInput').value;
-    const isPublic = this.state.shouldMakePublic;
-    const collab = this.state.shouldMakeCollaborative;
-    const removeDups = this.state.shouldRemoveDuplicates;
+  createPlaylist = async () => {
+    const { selectedIndices, songs } = this.state;
+    if (this.state.creating || selectedIndices.length === 0) {
+      return;
+    }
 
-    SpotifyPlaylistManager.createPlaylist(name, desc, isPublic, collab).then(playlist => {
-      const uris = [];
-      this.state.selectedIndices.forEach(i => {
-        this.state.songs[i].forEach(song => {
-          if (!song.isLocalFile && song.uri) {
-            const uri = song.uri;
-            if (uris.indexOf(uri) === -1 || !removeDups) {
-              uris.push(uri);
-            }
-          }
-        })
-      });
+    const { name, description } = normalizePlaylistDetails(
+      document.getElementById('playlistNameInput').value,
+      document.getElementById('playlistDescriptionInput').value);
+    const merge = buildMergedUris(selectedIndices, songs, this.state.shouldRemoveDuplicates);
 
-      if (uris.length > 0) {
-        SpotifyPlaylistManager.addSongsToPlaylist(playlist.id, uris).then(() => {
-          SpotifyPlaylistManager.fetchPlaylistById(playlist.id).then(res => {
-            SpotifyPlaylistManager.getSongData([res]).then(songs => {
-              this.notifyCreatedPlaylist(res, songs[0]);
-            });
-          });
-        }).catch(() => {
-          this.notifyError('Created playlist, but could not add all songs to it');
-        });
-      } else {
-        this.notifyCreatedPlaylist(playlist, []);
+    this.setState({ creating: true, createdMessage: undefined, errorMessage: undefined });
+    let playlist;
+    try {
+      playlist = await SpotifyPlaylistManager.createPlaylist(name, description,
+        this.state.shouldMakePublic, this.state.shouldMakeCollaborative);
+    } catch (e) {
+      this.setState({ creating: false });
+      this.notifyError('Could not create the playlist. Please try again.');
+      return;
+    }
+
+    let addError = false;
+    if (merge.uris.length > 0) {
+      try {
+        await SpotifyPlaylistManager.addSongsToPlaylist(playlist.id, merge.uris);
+      } catch (e) {
+        addError = true;
       }
-      // Filter so we render the new playlist
-    }).catch(() => {
-      this.notifyError('Could not create playlist');
-    });
-  }
+    }
 
-  /**
-   * Deletes the selected playlists. After successful deletion, the playlists
-   * are removed from the state playlists array and the selected and visible
-   * playlists are reset.
-   */
-  deletePlaylists = () => {
-    if (this.state.selectedIndices.length > 0) {
-      this.setState({deletedPlaylistsLoading: true});
-      const indices = this.state.selectedIndices;
-      const ids = indices.map(i => this.state.playlists[i].id);
-      SpotifyPlaylistManager.deletePlaylists(ids).then(() => {
-        // Remove by index from both arrays so playlists[i] and songs[i] stay in sync.
-        this.setState({
-          deletedPlaylistsLoading: false,
-          playlists: filterDeletedPlaylists(indices, this.state.playlists),
-          selectedIndices: [],
-          songs: filterDeletedPlaylists(indices, this.state.songs),
-          visibleIndices: [],
-        }, () => {
-          // Filter after the state update so we don't render deleted playlists
-          this.filterPlaylists();
-        });
-        this.notifyDeletedPlaylists(ids.length);
-      }).catch(e => {
-        console.log(e);
-        this.notifyError('Could not delete playlist(s)');
-        this.setState({deletedPlaylistsLoading: false});
-      });
+    // Show the new playlist with its real contents (falls back to what we know).
+    let created = playlist;
+    let createdSongs = [];
+    try {
+      created = await SpotifyPlaylistManager.fetchPlaylistById(playlist.id) || playlist;
+      createdSongs = await SpotifyPlaylistManager.fetchPlaylistSongs(created);
+    } catch (e) {
+      created = { ...playlist, items: { total: addError ? 0 : merge.uris.length } };
+    }
+    if (this.unmounted) {
+      return;
+    }
+
+    // Selection may have changed while creating; keep it but shift for the new row.
+    this.setState(state => {
+      const next = addPlaylistToTop(created, createdSongs, state.playlists, state.songs, state.selectedIndices);
+      return { ...next, creating: false, visibleIndices: this.visibleFor(next.playlists, state) };
+    });
+
+    if (addError) {
+      this.notifyError('Created ' + name + ', but some songs could not be added.');
+    } else {
+      this.notifyCreated(describeMergeResult(name, merge.uris.length, merge));
     }
   }
+
+
+  /**
+   * Removes the selected playlists from the user's library (after the user
+   * confirmed). Playlists removed before an error are still taken out of the
+   * list.
+   */
+  deletePlaylists = async () => {
+    const { playlists, selectedIndices } = this.state;
+    if (this.state.deletedPlaylistsLoading || selectedIndices.length === 0) {
+      return;
+    }
+    const ids = selectedIndices.map(i => playlists[i].id);
+    this.setState({ confirmDelete: false, deletedPlaylistsLoading: true, errorMessage: undefined });
+
+    let removedIds = ids;
+    let failed = false;
+    try {
+      await SpotifyPlaylistManager.deletePlaylists(ids);
+    } catch (e) {
+      failed = true;
+      removedIds = (e && e.removedIds) || [];
+    }
+    if (this.unmounted) {
+      return;
+    }
+
+    // Remove by id (not index) so the list stays right even if it changed meanwhile.
+    this.setState(state => {
+      const next = removePlaylistsById(removedIds, state.playlists, state.songs, state.selectedIndices);
+      return { ...next, deletedPlaylistsLoading: false, visibleIndices: this.visibleFor(next.playlists, state) };
+    });
+
+    if (failed) {
+      this.notifyError(removedIds.length > 0 ?
+        'Removed ' + removedIds.length + ' of ' + ids.length + ' playlists, then Spotify returned an error.' :
+        'Could not remove the playlists. Please try again.');
+    } else {
+      this.notifyDeletedPlaylists(removedIds.length);
+    }
+  }
+
 
   /**
    * onKeyDown event handler for the filter input, so "enter" triggers filtering.
@@ -390,92 +452,100 @@ class Manager extends Component {
   }
 
   /**
-   * Filters the visible playlists by the search term in the filter input.
+   * Indices of the playlists matching the filter input (plain text, or a
+   * regular expression when filterWithRegex is on). Returns null for an
+   * invalid regular expression.
    */
-  filterPlaylists = () => {
+  getVisibleIndices = (playlists, filterWithRegex = this.state.filterWithRegex) => {
     const input = document.getElementById('filterInput');
-
-    if (!this.state.filterWithRegex) {
-      const filterText = input ? input.value.toLowerCase() : '';
-      this.setState({
-        visibleIndices: this.state.playlists
-          .map((playlist, i) => [playlist, i])
-          .filter(list => list[0].name.toLowerCase().includes(filterText))
-          .map(list => list[1])
-      });
-    } else {
+    const value = input ? input.value : '';
+    let matches;
+    if (filterWithRegex) {
       let regex;
       try {
-        regex = new RegExp(input ? input.value : '');
+        regex = new RegExp(value);
       } catch (e) {
-        this.notifyError('Invalid regular expression');
-        return;
+        return null;
       }
-      this.setState({
-        visibleIndices: this.state.playlists
-          .map((playlist, i) => [playlist, i])
-          .filter(list => regex.test(list[0].name))
-          .map(list => list[1])
-      });
+      matches = name => regex.test(name);
+    } else {
+      const text = value.toLowerCase();
+      matches = name => name.toLowerCase().includes(text);
     }
+    return playlists.map((playlist, i) => (matches(playlist.name || '') ? i : -1)).filter(i => i > -1);
   }
 
   /**
-   * Displays a message that a playlist was created.
-   * @param {JSON} playlist The playlist JSON object
-   * @param {Array<JSON>} songs Array of JSON song objects
+   * Filters the visible playlists by the search term in the filter input.
    */
-  notifyCreatedPlaylist = (playlist, songs) => {
-    this.state.playlists.unshift(playlist);
-    this.state.songs.unshift(songs);
-
-    this.setState({
-      createdPlaylistData: [playlist.name, getTrackCount(playlist)],
-      selectedIndices: this.state.selectedIndices.map(i => i + 1)
-     });
-
-    this.filterPlaylists();
-
-
-    setTimeout(() => {
-      this.setState({ createdPlaylistData: undefined });
-    }, MESSAGE_TIMEOUT);
+  filterPlaylists = () => {
+    const visibleIndices = this.getVisibleIndices(this.state.playlists);
+    if (visibleIndices === null) {
+      this.notifyError('Invalid regular expression');
+      return;
+    }
+    this.setState({ visibleIndices });
   }
+
+  /** Visible indices for a new playlists array, keeping the current filter. */
+  visibleFor = (playlists, state) =>
+    this.getVisibleIndices(playlists, state.filterWithRegex) || playlists.map((_, i) => i)
+
+
+  /**
+   * Shows a success message after creating a playlist.
+   * @param {string} message The message to show.
+   */
+  notifyCreated = (message) => {
+    this.showMessage({ createdMessage: message }, { createdMessage: undefined });
+  }
+
 
   /**
    * Displays a message that playlist(s) were deleted.
    * @param {number} playlistsRemoved The number of playlists deleted.
    */
   notifyDeletedPlaylists = (playlistsRemoved) => {
-    this.setState({ deletedPlaylistsCount: playlistsRemoved });
+    this.showMessage({ deletedPlaylistsCount: playlistsRemoved }, { deletedPlaylistsCount: undefined });
+  }
 
-    setTimeout(() => {
-      this.setState({ deletedPlaylistsCount: undefined });
+  /**
+   * Shows a message, then hides it after MESSAGE_TIMEOUT. A newer message of
+   * the same kind restarts the timer instead of being hidden early.
+   */
+  showMessage = (show, hide) => {
+    const key = Object.keys(hide)[0];
+    this.messageTimers = this.messageTimers || {};
+    clearTimeout(this.messageTimers[key]);
+    this.setState(show);
+    this.messageTimers[key] = setTimeout(() => {
+      if (!this.unmounted) {
+        this.setState(hide);
+      }
     }, MESSAGE_TIMEOUT);
   }
 
 
+
   /**
-   * Displays an error message in the options tab. Only handles create
-   * and delete playlist errors.
+   * Displays an error message in the options panel.
    * @param {string} message The error message to display.
    */
   notifyError = (message) => {
-    this.setState({ errorMessage: message });
-
-    setTimeout(() => {
-      this.setState({ errorMessage: undefined });
-    }, MESSAGE_TIMEOUT);
+    this.showMessage({ errorMessage: message }, { errorMessage: undefined });
   }
 
+
   /**
-   * Select all playlists that fit the filter specifications.
+   * Adds all playlists shown by the current filter to the selection.
    */
   selectAllPlaylists = () => {
     this.setState({
-      selectedIndices: this.state.visibleIndices
+      confirmDelete: false,
+      selectedIndices: selectAll(this.state.selectedIndices, this.state.visibleIndices),
     });
   }
+
 
   /**
    * When checkbox value is true, filter textbox content is updated to
@@ -552,7 +622,7 @@ class Manager extends Component {
     } else { // otherwise push to list
       copy.push(index);
     }
-    this.setState({ selectedIndices: copy });
+    this.setState({ confirmDelete: false, selectedIndices: copy });
   }
 
   /**
@@ -566,7 +636,7 @@ class Manager extends Component {
    * Unselect all playlists.
    */
   unselectAllPlaylists = () => {
-    this.setState({ selectedIndices: [] });
+    this.setState({ confirmDelete: false, selectedIndices: [] });
   }
 
   render() {
@@ -651,7 +721,8 @@ class Manager extends Component {
 
   renderCreateOptionsTab() {
     const { classes } = this.props;
-    const { createdPlaylistData, errorMessage, selectedIndices } = this.state;
+    const { createdMessage, creating, errorMessage, playlists, selectedIndices } = this.state;
+    const unreadable = selectedIndices.filter(i => !isPlaylistReadable(playlists[i]));
     const options = [
       ['shouldRemoveDuplicates', this.toggleRemoveDuplicates, 'Remove duplicates', 'Each song is added once'],
       ['shouldMakePublic', this.toggleMakePublic, 'Public', 'Shown on your Spotify profile'],
@@ -684,16 +755,21 @@ class Manager extends Component {
             </label>
           ))}
         </div>
+        {unreadable.length > 0 ?
+          <div className={[classes.message, classes.messageWarning].join(' ')} role='note'>
+            Spotify doesn’t share the songs of playlists you only follow, so{' '}
+            {unreadable.length === 1 ? '“' + playlists[unreadable[0]].name + '” adds' :
+              unreadable.length + ' of the selected playlists add'} no songs.
+          </div> : null}
         <Button className={classes.actionButton} variant='contained' color='primary'
-          disabled={selectedIndices.length === 0} onClick={this.createPlaylist}>
-          {selectedIndices.length === 0 ? 'Select playlists to combine' :
+          disabled={selectedIndices.length === 0 || creating} onClick={this.createPlaylist}>
+          {creating ? 'Creating…' : selectedIndices.length === 0 ? 'Select playlists to combine' :
             'Create from ' + selectedIndices.length + ' playlist' + (selectedIndices.length === 1 ? '' : 's')}
         </Button>
 
-        {createdPlaylistData ?
+        {createdMessage ?
           <div className={[classes.message, classes.messageSuccess].join(' ')} role='status'>
-            {'Created ' + createdPlaylistData[0] + ' with ' + createdPlaylistData[1] +
-              ' song' + (createdPlaylistData[1] !== 1 ? 's.' : '.')}
+            {createdMessage}
           </div> : null}
 
         {errorMessage ?
@@ -706,8 +782,9 @@ class Manager extends Component {
 
   renderDeleteOptionsTab() {
     const { classes } = this.props;
-    const { deletedPlaylistsCount, deletedPlaylistsLoading, errorMessage, selectedIndices } = this.state;
+    const { confirmDelete, deletedPlaylistsCount, deletedPlaylistsLoading, errorMessage, selectedIndices } = this.state;
     const anyPlaylistsSelected = selectedIndices.length > 0;
+    const count = selectedIndices.length + ' playlist' + (selectedIndices.length === 1 ? '' : 's');
 
     return (
       <>
@@ -721,7 +798,9 @@ class Manager extends Component {
               return (
                 <li key={i} className={classes.deleteItem}>
                   <span className={classes.deleteItemName} title={playlist.name}>{playlist.name}</span>
-                  <span className={classes.deleteItemSongs}>{getTrackCount(playlist)} songs</span>
+                  <span className={classes.deleteItemSongs}>
+                    {getTrackCount(playlist)} song{getTrackCount(playlist) === 1 ? '' : 's'}
+                  </span>
                 </li>
               );
             })}
@@ -730,12 +809,26 @@ class Manager extends Component {
             No playlists selected.
           </Typography>
         }
-        <Button className={[classes.actionButton, classes.dangerButton].join(' ')} variant='contained'
-          disabled={!anyPlaylistsSelected || deletedPlaylistsLoading} onClick={this.deletePlaylists}>
-          {deletedPlaylistsLoading ? 'Removing…' :
-            anyPlaylistsSelected ? 'Remove ' + selectedIndices.length + ' playlist' +
-              (selectedIndices.length === 1 ? '' : 's') : 'Remove playlists'}
-        </Button>
+        {confirmDelete && anyPlaylistsSelected && !deletedPlaylistsLoading ?
+          <div className={classes.confirmBox} role='alertdialog' aria-label='Confirm removal'>
+            <Typography className={classes.confirmTitle} component='p'>Remove {count}?</Typography>
+            <Typography className={classes.confirmText} component='p'>
+              Playlists you created can be restored from your Spotify account page (Recover playlists)
+              for 90 days. Playlists you follow can be followed again.
+            </Typography>
+            <div className={classes.confirmButtons}>
+              <Button variant='outlined' onClick={() => this.setState({ confirmDelete: false })}>Cancel</Button>
+              <Button className={classes.dangerButton} variant='contained' onClick={this.deletePlaylists}>
+                Yes, remove
+              </Button>
+            </div>
+          </div> :
+          <Button className={[classes.actionButton, classes.dangerButton].join(' ')} variant='contained'
+            disabled={!anyPlaylistsSelected || deletedPlaylistsLoading}
+            onClick={() => this.setState({ confirmDelete: true })}>
+            {deletedPlaylistsLoading ? 'Removing…' :
+              anyPlaylistsSelected ? 'Remove ' + count : 'Remove playlists'}
+          </Button>}
         {deletedPlaylistsLoading ? <div style={{ marginTop: 14 }}><LoadingIndicator scale={28} /></div> : null}
         {!deletedPlaylistsLoading && deletedPlaylistsCount ?
           <div className={[classes.message, classes.messageSuccess].join(' ')} role='status'>

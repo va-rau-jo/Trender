@@ -137,7 +137,23 @@ describe('deletePlaylists', () => {
 
   it('rejects with the status code on failure', async () => {
     fetch.mockResolvedValue(jsonResponse({ error: {} }, 403));
-    await expect(SpotifyPlaylistManager.deletePlaylists(['x'])).rejects.toBe(403);
+    await expect(SpotifyPlaylistManager.deletePlaylists(['x'])).rejects.toEqual({ removedIds: [], status: 403 });
+  });
+
+  it('reports which playlists were removed before a later batch failed', async () => {
+    fetch
+      .mockResolvedValueOnce(jsonResponse(null, 200))
+      .mockResolvedValueOnce(jsonResponse({ error: {} }, 500));
+    const ids = Array.from({ length: 45 }, (_, i) => 'id' + i);
+    const error = await SpotifyPlaylistManager.deletePlaylists(ids).catch(e => e);
+    expect(error.status).toBe(500);
+    expect(error.removedIds).toEqual(ids.slice(0, 40));
+  });
+
+  it('sends each playlist once even if it is passed twice', async () => {
+    fetch.mockResolvedValue(jsonResponse(null, 200));
+    await expect(SpotifyPlaylistManager.deletePlaylists(['a', 'a', 'b'])).resolves.toEqual(['a', 'b']);
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get('uris')).toBe('spotify:playlist:a,spotify:playlist:b');
   });
 });
 
@@ -152,6 +168,20 @@ describe('addSongsToPlaylist / createPlaylist', () => {
     expect(JSON.parse(fetch.mock.calls[0][1].body).uris).toHaveLength(100);
     expect(JSON.parse(fetch.mock.calls[1][1].body).uris[0]).toBe('spotify:track:100');
     expect(fetch.mock.calls[0][1].headers['Content-Type']).toBe('application/json');
+  });
+
+  it('sends nothing for an empty song list', async () => {
+    await SpotifyPlaylistManager.addSongsToPlaylist('pl', []);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects when a chunk fails, after adding the earlier chunks in order', async () => {
+    fetch
+      .mockResolvedValueOnce(jsonResponse({ snapshot_id: 's' }, 201))
+      .mockResolvedValueOnce(jsonResponse({ error: {} }, 400));
+    const uris = Array.from({ length: 250 }, (_, i) => 'spotify:track:' + i);
+    await expect(SpotifyPlaylistManager.addSongsToPlaylist('pl', uris)).rejects.toBe(400);
+    expect(fetch).toHaveBeenCalledTimes(2); // stops after the failure
   });
 
   it('createPlaylist posts to /me/playlists and rejects on errors', async () => {
