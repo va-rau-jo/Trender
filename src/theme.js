@@ -2,12 +2,12 @@ import { createTheme } from '@material-ui/core/styles';
 import { SHARED_STYLES as S } from './utils/sharedStyles';
 
 /**
- * Material UI theme: green primary actions (black text, like Spotify),
+ * Material UI theme: orange primary actions (black text),
  * dark grey secondary actions, white surfaces.
  */
 const theme = createTheme({
   palette: {
-    primary: { main: S.GREEN, dark: S.GREEN_DARK, contrastText: S.BLACK },
+    primary: { main: S.ACCENT, dark: S.ACCENT_DARK, contrastText: S.BLACK },
     secondary: { main: S.DARK_SURFACE, contrastText: S.WHITE },
     error: { main: S.DANGER },
     text: { primary: S.INK, secondary: S.MUTED },
@@ -27,7 +27,7 @@ const theme = createTheme({
         '&:active': { boxShadow: 'none' },
       },
       containedPrimary: {
-        '&:hover': { backgroundColor: '#3be477' },
+        '&:hover': { backgroundColor: '#ff8f3d' },
       },
       containedSecondary: {
         '&:hover': { backgroundColor: S.DARK_ELEVATED },
@@ -51,10 +51,10 @@ const theme = createTheme({
     MuiLinearProgress: {
       root: { borderRadius: 999, height: 6 },
       colorPrimary: { backgroundColor: '#e3e6e3' },
-      barColorPrimary: { backgroundColor: S.GREEN_DARK },
+      barColorPrimary: { backgroundColor: S.ACCENT_DARK },
     },
     MuiCircularProgress: {
-      colorPrimary: { color: S.GREEN_DARK },
+      colorPrimary: { color: S.ACCENT_DARK },
     },
   },
 });

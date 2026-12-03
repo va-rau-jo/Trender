@@ -19,7 +19,7 @@ const styles = () => ({
     transition: 'background-color 120ms, border-color 120ms',
     '&:hover': { backgroundColor: S.SURFACE_ALT, borderColor: '#c9cdc9' },
     '&:hover svg': { transform: 'rotate(90deg)' },
-    '&:focus-visible': { outline: '2px solid ' + S.GREEN },
+    '&:focus-visible': { outline: '2px solid ' + S.ACCENT },
     '& svg': { transition: 'transform 200ms' },
   },
   row: {

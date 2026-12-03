@@ -59,7 +59,7 @@ const styles = () => ({
     marginTop: 10,
   },
   featureDot: {
-    backgroundColor: S.GREEN,
+    backgroundColor: S.ACCENT,
     borderRadius: '50%',
     flexShrink: 0,
     height: 8,
@@ -96,7 +96,7 @@ const styles = () => ({
     lineHeight: 1.04,
   },
   headlineAccent: {
-    color: S.GREEN,
+    color: S.ACCENT,
   },
   loginButton: {
     fontSize: 17,

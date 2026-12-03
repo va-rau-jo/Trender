@@ -59,7 +59,7 @@ const styles = () => ({
   linkActive: {
     backgroundColor: S.DARK_ELEVATED,
     color: S.WHITE,
-    '& svg': { color: S.GREEN },
+    '& svg': { color: S.ACCENT },
   },
   logout: {
     background: 'none',
@@ -95,9 +95,9 @@ const styles = () => ({
     padding: '0 12px 10px',
   },
   statusDot: {
-    backgroundColor: S.GREEN,
+    backgroundColor: S.ACCENT,
     borderRadius: '50%',
-    boxShadow: '0 0 0 3px rgba(30, 215, 96, 0.18)',
+    boxShadow: '0 0 0 3px rgba(255, 122, 26, 0.18)',
     height: 8,
     width: 8,
   },

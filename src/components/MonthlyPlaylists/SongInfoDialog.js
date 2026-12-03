@@ -28,7 +28,7 @@ const styles = () => ({
     top: 16,
     width: 34,
     '&:hover': { backgroundColor: 'rgba(255, 255, 255, 0.2)' },
-    '&:focus-visible': { outline: '2px solid ' + SHARED_STYLES.GREEN },
+    '&:focus-visible': { outline: '2px solid ' + SHARED_STYLES.ACCENT },
   },
   dialogContent: {
     padding: '0 !important',
@@ -81,7 +81,7 @@ const styles = () => ({
     lineHeight: 1.15,
   },
   eyebrow: {
-    color: SHARED_STYLES.GREEN,
+    color: SHARED_STYLES.ACCENT,
     fontSize: 11,
     fontWeight: 800,
     letterSpacing: '0.1em',
@@ -97,7 +97,7 @@ const styles = () => ({
     backgroundColor: SHARED_STYLES.DARK,
     color: SHARED_STYLES.WHITE,
     '& $statLabel': { color: SHARED_STYLES.ON_DARK_MUTED },
-    '& $statValue': { color: SHARED_STYLES.GREEN },
+    '& $statValue': { color: SHARED_STYLES.ACCENT },
   },
   statLabel: {
     color: SHARED_STYLES.MUTED,

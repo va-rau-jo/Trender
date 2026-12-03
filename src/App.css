@@ -27,7 +27,7 @@ body {
 .music-canvas {
   background-color: #f5f6f5;
   background-image:
-    radial-gradient(1200px 500px at 80% -10%, rgba(30, 215, 96, 0.10), transparent 60%),
+    radial-gradient(1200px 500px at 80% -10%, rgba(255, 122, 26, 0.10), transparent 60%),
     url('./images/music-pattern.svg');
   background-repeat: no-repeat, repeat;
   background-size: auto, 280px 280px;
@@ -37,7 +37,7 @@ body {
 .music-canvas-dark {
   background-color: #121212;
   background-image:
-    radial-gradient(700px 420px at 15% 0%, rgba(30, 215, 96, 0.22), transparent 65%),
+    radial-gradient(700px 420px at 15% 0%, rgba(255, 122, 26, 0.22), transparent 65%),
     url('./images/music-pattern-dark.svg');
   background-repeat: no-repeat, repeat;
   background-size: auto, 280px 280px;
@@ -106,7 +106,7 @@ body {
 }
 
 .react-tabs__tab:focus-visible {
-  outline: 2px solid #1db954;
+  outline: 2px solid #e8650a;
 }
 
 .react-tabs__tab-panel {
@@ -131,12 +131,12 @@ input[type='text'], input[type='search'], input:not([type]), textarea {
 }
 
 input:not([type]):focus, input[type='text']:focus, input[type='search']:focus, textarea:focus {
-  border-color: #1db954;
-  box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.22);
+  border-color: #e8650a;
+  box-shadow: 0 0 0 3px rgba(255, 122, 26, 0.22);
 }
 
 input[type='checkbox'] {
-  accent-color: #1db954;
+  accent-color: #e8650a;
   cursor: pointer;
 }
 

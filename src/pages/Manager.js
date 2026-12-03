@@ -51,7 +51,7 @@ const styles = () => ({
     padding: '8px 14px',
     transition: 'background-color 120ms, border-color 120ms',
     '&:hover': { borderColor: '#c9cdc9' },
-    '&:focus-visible': { outline: '2px solid ' + S.GREEN },
+    '&:focus-visible': { outline: '2px solid ' + S.ACCENT },
   },
   chipDot: {
     backgroundColor: '#d0d3d0',
@@ -64,7 +64,7 @@ const styles = () => ({
     borderColor: S.DARK,
     color: S.WHITE,
     '&:hover': { borderColor: S.DARK },
-    '& $chipDot': { backgroundColor: S.GREEN },
+    '& $chipDot': { backgroundColor: S.ACCENT },
   },
   dangerButton: {
     backgroundColor: S.DANGER,
@@ -146,8 +146,8 @@ const styles = () => ({
     color: '#b3262b',
   },
   messageSuccess: {
-    backgroundColor: S.GREEN_TINT,
-    color: '#0f6b33',
+    backgroundColor: S.ACCENT_TINT,
+    color: '#9a3f06',
   },
   option: {
     alignItems: 'flex-start',
@@ -207,7 +207,7 @@ const styles = () => ({
     width: '100%',
   },
   selectionBadge: {
-    backgroundColor: S.GREEN,
+    backgroundColor: S.ACCENT,
     borderRadius: 999,
     color: S.BLACK,
     fontSize: 12,

@@ -9,7 +9,7 @@ const styles = () => ({
   },
   bar: {
     animation: '$equalize 1s ease-in-out infinite',
-    backgroundColor: S.GREEN,
+    backgroundColor: S.ACCENT,
     borderRadius: 3,
     height: 30,
     transformOrigin: 'bottom',

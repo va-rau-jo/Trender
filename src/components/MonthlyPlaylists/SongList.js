@@ -80,7 +80,7 @@ const styles = () => ({
       backgroundColor: '#f2f4f2',
     },
     '&:focus-visible': {
-      outline: '2px solid #1ed760',
+      outline: '2px solid #ff7a1a',
       outlineOffset: -2,
     },
   },
@@ -99,7 +99,7 @@ const styles = () => ({
     textTransform: 'uppercase',
   },
   tagNew: {
-    backgroundColor: '#1ed760',
+    backgroundColor: '#ff7a1a',
     color: '#0b0b0b',
   },
   tagRemoved: {

@@ -8,7 +8,7 @@ import imageSoundFile from '../../images/sound_file_white.png';
 const styles = () => ({
   badge: {
     alignItems: 'center',
-    backgroundColor: S.GREEN,
+    backgroundColor: S.ACCENT,
     border: '2px solid ' + S.WHITE,
     borderRadius: '50%',
     color: S.BLACK,
@@ -33,12 +33,12 @@ const styles = () => ({
     transition: 'background-color 120ms',
     '&:hover': { backgroundColor: S.SURFACE_ALT },
     '&:hover $cover': { transform: 'translateY(-2px)' },
-    '&:focus-visible': { outline: '2px solid ' + S.GREEN },
+    '&:focus-visible': { outline: '2px solid ' + S.ACCENT },
   },
   cardSelected: {
-    backgroundColor: S.GREEN_TINT,
-    '&:hover': { backgroundColor: S.GREEN_TINT },
-    '& $cover': { boxShadow: '0 0 0 3px ' + S.GREEN + ', 0 10px 24px rgba(0, 0, 0, 0.18)' },
+    backgroundColor: S.ACCENT_TINT,
+    '&:hover': { backgroundColor: S.ACCENT_TINT },
+    '& $cover': { boxShadow: '0 0 0 3px ' + S.ACCENT + ', 0 10px 24px rgba(0, 0, 0, 0.18)' },
   },
   cover: {
     aspectRatio: '1 / 1',

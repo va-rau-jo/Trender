@@ -1,12 +1,14 @@
 /**
  * Design tokens shared by the whole app.
- * Palette: white canvas, Spotify-style green accent, dark grey surfaces, black.
+ * Palette: white canvas, warm orange accent, dark grey surfaces, black.
  */
 export const SHARED_STYLES = {
   // Core palette
-  GREEN: '#1ed760',
-  GREEN_DARK: '#1db954',
-  GREEN_TINT: '#e8fbef',
+  ACCENT: '#ff7a1a',
+  ACCENT_DARK: '#e8650a',
+  // Darker orange for small accent text on white (4.5:1 contrast)
+  ACCENT_TEXT: '#b84f06',
+  ACCENT_TINT: '#fff1e6',
   BLACK: '#0b0b0b',
   DARK: '#121212',
   DARK_SURFACE: '#1c1c1c',
@@ -44,5 +46,4 @@ export const SHARED_STYLES = {
   FONT_SIZE_LARGE: '15px',
   FONT_SIZE_XLARGE: '16px',
   FONT_SIZE_HEADER: '20px',
-  SPOTIFY_GREEN: '#1ed760',
 };

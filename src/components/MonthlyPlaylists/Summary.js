@@ -23,8 +23,8 @@ const styles = () => ({
     gap: 6,
     padding: '5px 12px',
   },
-  chipGreen: {
-    backgroundColor: S.GREEN,
+  chipAccent: {
+    backgroundColor: S.ACCENT,
     color: S.BLACK,
   },
   chips: {
@@ -56,7 +56,7 @@ const styles = () => ({
     textTransform: 'uppercase',
   },
   columnLabelAfter: {
-    color: S.GREEN_DARK,
+    color: S.ACCENT_TEXT,
   },
   columnMeta: {
     backgroundColor: S.SURFACE_ALT,
@@ -90,7 +90,7 @@ const styles = () => ({
     padding: '24px 28px',
   },
   eyebrow: {
-    color: S.GREEN,
+    color: S.ACCENT,
     fontSize: 12,
     fontWeight: 800,
     letterSpacing: '0.1em',
@@ -158,7 +158,7 @@ const styles = () => ({
     fontWeight: 700,
     gap: 8,
     padding: '8px 14px',
-    '&:focus-visible': { outline: '2px solid ' + S.GREEN },
+    '&:focus-visible': { outline: '2px solid ' + S.ACCENT },
   },
   toggleOn: {
     backgroundColor: S.DARK,
@@ -172,7 +172,7 @@ const styles = () => ({
     width: 8,
   },
   toggleDotOn: {
-    backgroundColor: S.GREEN,
+    backgroundColor: S.ACCENT,
   },
   toolbar: {
     alignItems: 'center',
@@ -187,7 +187,7 @@ const styles = () => ({
     fontSize: 13,
   },
   versus: {
-    color: S.GREEN,
+    color: S.ACCENT,
     fontWeight: 600,
   },
 });
@@ -265,7 +265,7 @@ class Summary extends Component {
             </Typography>
             {compare ?
               <div className={classes.chips}>
-                <span className={[classes.chip, classes.chipGreen].join(' ')}>+{diff.added.size} new</span>
+                <span className={[classes.chip, classes.chipAccent].join(' ')}>+{diff.added.size} new</span>
                 <span className={classes.chip}>−{diff.removed.size} removed</span>
                 <span className={classes.chip}>{diff.kept} kept</span>
               </div> :

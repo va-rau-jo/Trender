@@ -27,9 +27,9 @@ const styles = () => ({
     width: '100%',
   },
   playButton: {
-    backgroundColor: SHARED_STYLES.GREEN,
+    backgroundColor: SHARED_STYLES.ACCENT,
     borderRadius: SHARED_STYLES.BORDER_RADIUS_CIRCLE,
-    boxShadow: '0 6px 16px rgba(30, 215, 96, 0.35)',
+    boxShadow: '0 6px 16px rgba(255, 122, 26, 0.35)',
     boxSizing: 'border-box',
     cursor: 'pointer',
     filter: 'none',
@@ -78,7 +78,7 @@ const styles = () => ({
 
 const overrides = {
   progressSlider: {
-    color: '#1db954',
+    color: '#e8650a',
     height: '0.5vh',
     padding: '0.5vh 0 0 0',
     '& .MuiSlider-thumb': {

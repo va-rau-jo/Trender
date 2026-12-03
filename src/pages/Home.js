@@ -61,13 +61,15 @@ const styles = () => ({
       transform: 'translateY(-3px)',
     },
     '&:hover $arrow': { transform: 'translateX(4px)' },
-    '&:focus-visible': { outline: '3px solid ' + S.GREEN, outlineOffset: 3 },
+    '&:focus-visible': { outline: '3px solid ' + S.ACCENT, outlineOffset: 3 },
   },
   cardDark: {
     backgroundColor: S.DARK_SURFACE,
     borderColor: S.DARK_SURFACE,
     color: S.WHITE,
     '& $point': { color: S.ON_DARK_MUTED },
+    '& $eyebrow': { color: S.ACCENT },
+    '& $iconTile': { color: S.ACCENT },
   },
   cardLight: {
     backgroundColor: S.WHITE,
@@ -89,7 +91,7 @@ const styles = () => ({
   cta: {
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: S.GREEN,
+    backgroundColor: S.ACCENT,
     borderRadius: 999,
     color: S.BLACK,
     display: 'inline-flex',
@@ -100,7 +102,7 @@ const styles = () => ({
     padding: '11px 20px',
   },
   eyebrow: {
-    color: S.GREEN_DARK,
+    color: S.ACCENT_TEXT,
     fontSize: 12,
     fontWeight: 800,
     letterSpacing: '0.1em',
@@ -108,9 +110,9 @@ const styles = () => ({
   },
   iconTile: {
     alignItems: 'center',
-    backgroundColor: 'rgba(30, 215, 96, 0.14)',
+    backgroundColor: 'rgba(255, 122, 26, 0.14)',
     borderRadius: 14,
-    color: S.GREEN_DARK,
+    color: S.ACCENT_TEXT,
     display: 'flex',
     height: 48,
     justifyContent: 'center',
@@ -130,7 +132,7 @@ const styles = () => ({
     fontSize: 15,
     gap: 10,
     '&::before': {
-      backgroundColor: S.GREEN,
+      backgroundColor: S.ACCENT,
       borderRadius: '50%',
       content: '""',
       flexShrink: 0,
