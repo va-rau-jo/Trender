@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="280" viewBox="0 0 280 280">
+  <g fill="#fff" stroke="#fff" fill-opacity="0.06" stroke-opacity="0.06">
+    <!-- eighth note -->
+    <g transform="translate(46 44) rotate(-12)" stroke="none">
+      <ellipse cx="0" cy="22" rx="7.5" ry="5.5" transform="rotate(-20 0 22)"/>
+      <rect x="5" y="-8" width="2.6" height="30"/>
+      <path d="M7.6 -8 c4 6 12 8 8 19 c1.5 -7 -3 -10.5 -8 -11.5z"/>
+    </g>
+    <!-- vinyl record -->
+    <g transform="translate(176 46)">
+      <circle r="17" fill="none" stroke-width="2.6"/>
+      <circle r="10.5" fill="none" stroke-width="1.2"/>
+      <circle r="3.6" stroke="none"/>
+    </g>
+    <!-- beamed notes -->
+    <g transform="translate(222 132) rotate(10)" stroke="none">
+      <ellipse cx="0" cy="22" rx="7.5" ry="5.5" transform="rotate(-20 0 22)"/>
+      <ellipse cx="21" cy="18" rx="7.5" ry="5.5" transform="rotate(-20 21 18)"/>
+      <rect x="5" y="-4" width="2.6" height="26"/>
+      <rect x="26" y="-8" width="2.6" height="26"/>
+      <path d="M5 -4 L28.6 -8 L28.6 -2 L5 2z"/>
+    </g>
+    <!-- headphones -->
+    <g transform="translate(104 150) rotate(-8)">
+      <path d="M-16 7 v-5 a16 16 0 0 1 32 0 v5" fill="none" stroke-width="2.8"/>
+      <rect x="-20" y="4" width="8" height="14" rx="3" stroke="none"/>
+      <rect x="12" y="4" width="8" height="14" rx="3" stroke="none"/>
+    </g>
+    <!-- small vinyl -->
+    <g transform="translate(44 228) scale(0.7)">
+      <circle r="17" fill="none" stroke-width="2.6"/>
+      <circle r="10.5" fill="none" stroke-width="1.2"/>
+      <circle r="3.6" stroke="none"/>
+    </g>
+    <!-- quarter note -->
+    <g transform="translate(164 222) rotate(14)" stroke="none">
+      <ellipse cx="0" cy="20" rx="7" ry="5" transform="rotate(-20 0 20)"/>
+      <rect x="4.6" y="-10" width="2.4" height="30"/>
+    </g>
+    <!-- sound wave -->
+    <g transform="translate(250 230)" stroke="none">
+      <rect x="-10" y="-4" width="3" height="8" rx="1.5"/>
+      <rect x="-4" y="-10" width="3" height="20" rx="1.5"/>
+      <rect x="2" y="-6" width="3" height="12" rx="1.5"/>
+      <rect x="8" y="-13" width="3" height="26" rx="1.5"/>
+    </g>
+  </g>
+</svg>

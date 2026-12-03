@@ -1,22 +1,46 @@
-import queryString from 'query-string';
 import React, { Component } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { Typography } from '@material-ui/core';
 
-import Header from './components/Header';
+import Sidebar from './components/Sidebar';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Manager from './pages/Manager';
 import MonthlyPlaylists from './pages/MonthyPlaylists';
 import SpotifyPlaylistManager from './utils/Spotify/SpotifyPlaylistManager';
+import { readAccessToken } from './utils/auth';
 
 import './App.css';
+
+export { readAccessToken };
+
+/** Layout for signed-in pages: dark sidebar on the left, page on the right. */
+function AppShell() {
+  return (
+    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+      <Sidebar />
+      <main className='music-canvas' style={{ flex: 1, minWidth: 0, height: '100vh', overflow: 'auto' }}>
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+function NotFound() {
+  return (
+    <div style={{ padding: '15vh 24px', textAlign: 'center' }}>
+      <Typography variant='h4' style={{ fontWeight: 800 }}>Page Not Found</Typography>
+      <Typography color='textSecondary' style={{ marginTop: 8 }}>
+        That page doesn’t exist. Pick something from the menu.
+      </Typography>
+    </div>
+  );
+}
 
 class App extends Component {
   constructor(props) {
     super(props);
-    const accessToken = queryString.parse(window.location.search).access_token;
-    this.state = {accessToken: accessToken};
-
+    const accessToken = readAccessToken();
     if (accessToken) {
       SpotifyPlaylistManager.setAccessToken(accessToken);
     }
@@ -24,25 +48,17 @@ class App extends Component {
 
   render() {
     return (
-      <>
-        <Header />
-        <BrowserRouter>
-          {/* A <Switch> looks through all its children <Route> elements and
-          renders the first one whose path matches the current URL. Use a
-          <Switch> any time you have multiple routes, but you want only one of
-            them to render at a time */}
-          <Routes>
-            <Route exact path='/'  element={<Login />} />
-            <Route path='/home'   element={<Home />} />
+      <BrowserRouter>
+        <Routes>
+          <Route path='/' element={<Login />} />
+          <Route element={<AppShell />}>
+            <Route path='/home' element={<Home />} />
             <Route path='/monthly' element={<MonthlyPlaylists />} />
             <Route path='/manager' element={<Manager />} />
-            <Route>
-              {/* TODO: make page not found page better */}
-              Page Not Found
-            </Route>
-          </Routes>
-        </BrowserRouter>
-      </>
+            <Route path='*' element={<NotFound />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
     );
   }
 }

@@ -19,12 +19,11 @@
     "react-tabs": "^3.2.3",
     "web-vitals": "^1.0.1"
   },
-  "type": "module",
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
+    "start": "react-scripts --openssl-legacy-provider start",
+    "build": "react-scripts --openssl-legacy-provider build",
     "test": "react-scripts test",
-    "test-utils": "node ./src/utils/tests.js",
+    "test-utils": "react-scripts test --watchAll=false src/utils",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

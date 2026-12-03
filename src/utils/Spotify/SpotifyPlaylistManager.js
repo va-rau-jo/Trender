@@ -1,341 +1,280 @@
-import { filterPlaylistsByMonth } from '../helpers';
+import { filterPlaylistsByMonth, getTrackCount } from '../helpers';
 
 const BASE_URL = 'https://api.spotify.com/v1/';
 
-// The number of playlists returned from the Spotify API per request. Need to
-// set an offset to get all playlists. MAX is 50
+// Max playlists returned per GET /me/playlists request.
 const PLAYLISTS_PER_REQUEST = 50;
 
-// The number of songs to send per add request to the Spotify API. Max is 100.
+// Max songs returned per GET /playlists/{id}/items request.
+const SONGS_PER_FETCH_REQUEST = 50;
+
+// Max songs sent per POST /playlists/{id}/items request.
 const SONGS_PER_ADD_REQUEST = 100;
 
-// Arbitrary number of fetches per batch and batches per second. Low enough so the
-// Spotify API doesn't give us a 429 error.
-const MAX_REQUESTS_PER_BATCH = 10;
-const REQUEST_SLEEP_TIMEOUT = 1000;
-// Timer to sleep before making another request.
-const SLEEP_TIMER = () => new Promise(res => setTimeout(res, REQUEST_SLEEP_TIMEOUT))
+// Max URIs per DELETE /me/library request.
+const URIS_PER_LIBRARY_REQUEST = 40;
+
+// How many playlists have their songs fetched at the same time. Kept low so the
+// Spotify API doesn't rate limit us (429). 429s are still retried below.
+const MAX_CONCURRENT_PLAYLISTS = 4;
+
+// How many times a rate limited (429) request is retried before giving up.
+const MAX_RETRIES = 3;
+
+const sleep = ms => new Promise(res => setTimeout(res, ms));
 
 export default class SpotifyPlaylistManager {
   /**
-   * Given a playlist id and a list of songs of the form ['spotify:track:___'],
-   * make POST requests to add those songs to the playlist. Spotify API
-   * restricts the number of songs added per request to 100. Ensures that the
-   * songs are added in the correct order.
-   * @param {string} playlistId The id of the playlist.
-   * @param {Array} songUris Array of song uris.
-   * @returns {Promise} A promise that resolves when the songs are added.
+   * Makes an authorized request to the Spotify Web API. Retries when rate
+   * limited, honoring the Retry-After header.
+   * @param {string} url Full URL to request.
+   * @param {object} options fetch options (method, body...).
+   * @param {number} retries Retries left for 429 responses.
+   * @returns {Promise} Resolves with the parsed JSON body (or null for empty
+   * bodies). Rejects with the HTTP status code on any non-OK response.
    */
-  static addSongsToPlaylist(playlistId, songUris) {
-    const url = BASE_URL + 'playlists/' + playlistId + '/tracks';
-    const divided = this.divideArray(songUris, SONGS_PER_ADD_REQUEST);
+  static async request(url, options = {}, retries = MAX_RETRIES) {
+    const headers = { Authorization: 'Bearer ' + this.accessToken };
+    if (options.body) {
+      headers['Content-Type'] = 'application/json';
+    }
 
-    return new Promise(async (resolve, _) => {
-      // For loop used instead of Promise.all to ensure the correct order of
-      // songs. Promise.all interleaves the song blocks.
-      for (let i = 0; i < divided.length;) {
-        await fetch(url, {
-          body: JSON.stringify({ 'uris': divided[i] }),
-          headers: { Authorization: 'Bearer ' + this.accessToken },
-          method: 'POST'
-        }).then(() => { i++; })
-      }
-      resolve();
-    });
+    const res = await fetch(url, { ...options, headers });
+
+    if (res.status === 429 && retries > 0) {
+      const retryAfter = res.headers && res.headers.get
+        ? parseInt(res.headers.get('Retry-After'), 10) : NaN;
+      await sleep((Number.isNaN(retryAfter) ? 1 : retryAfter) * 1000);
+      return this.request(url, options, retries - 1);
+    }
+
+    if (!res.ok) {
+      throw res.status;
+    }
+
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
   }
 
   /**
-   * Given many details about the new playlist, make a POST request to the
-   * Spotify API to create this new playlist.
+   * Adds songs (['spotify:track:___', ...]) to a playlist, in order. The API
+   * only accepts 100 songs per request so they are sent in sequential chunks.
+   * @param {string} playlistId The id of the playlist.
+   * @param {Array} songUris Array of song uris.
+   * @returns {Promise} Resolves when all songs are added, rejects with the
+   * status code of the first failed request.
+   */
+  static async addSongsToPlaylist(playlistId, songUris) {
+    const url = BASE_URL + 'playlists/' + playlistId + '/items';
+    for (const uris of this.divideArray(songUris, SONGS_PER_ADD_REQUEST)) {
+      await this.request(url, { method: 'POST', body: JSON.stringify({ uris }) });
+    }
+  }
+
+  /**
+   * Creates a new playlist for the current user.
    * @param {string} name Name of the new playlist
    * @param {string} description Description of the new playlist (optional)
    * @param {boolean} isPublic Is the playlist public or not
    * @param {boolean} collaborative Is the playlist collaborative (cannot be set
    * to true if the playlist is also public)
-   * @returns {Promise} A promise resolving with the API response of creating a
-   * playlist, holding the new playlist's ID, etc.
+   * @returns {Promise} Resolves with the new playlist object.
    */
-  static createPlaylist (name, description, isPublic, collaborative) {
-    const url = BASE_URL + 'me/playlists';
-
-    return new Promise(async (resolve, _) => {
-      await fetch(url, {
-        body: JSON.stringify({
-          'collaborative': collaborative,
-          'description': description,
-          'name': name,
-          'public': isPublic,
-        }),
-        headers: { Authorization: 'Bearer ' + this.accessToken },
-        method: 'POST'
-      })
-        .then(res => { return res.json(); })
-        .then(json => { resolve(json); });
+  static createPlaylist(name, description, isPublic, collaborative) {
+    return this.request(BASE_URL + 'me/playlists', {
+      method: 'POST',
+      body: JSON.stringify({
+        collaborative,
+        description,
+        name,
+        public: isPublic,
+      }),
     });
   }
 
-  static deletePlaylists(playlistIds) {
-    // Current request count. Hitting MAX_REQUESTS_PER_BATCH sleeps and resets requestCount.
-    let requestCount = 0;
-    let baseUrl = BASE_URL + 'playlists/';
-
-    return new Promise(async (resolve, reject) => {
-      for (let i = 0; i < playlistIds.length;) {
-        if (requestCount === MAX_REQUESTS_PER_BATCH) { // wait to cool down the Spotify API
-          requestCount = 0;
-          await SLEEP_TIMER();
-        } else {
-          await fetch(baseUrl + playlistIds[i] + '/followers', {
-            headers: { Authorization: 'Bearer ' + this.accessToken },
-            method: 'DELETE'
-          }).then(res => {
-            if (!res.ok) {
-              // Some other error (API key, API down, etc.) (don't try again)
-              reject(res.status);
-              i = playlistIds.length;
-            } else {
-              i++;
-              if (i === playlistIds.length) {
-                resolve();
-              }
-            }
-          });
-        }
-      }
-    });
+  /**
+   * "Deletes" playlists by removing them from the user's library (Spotify has
+   * no real delete; unfollowing is what the Spotify app does too).
+   * @param {Array<string>} playlistIds Ids of the playlists to remove.
+   * @returns {Promise} Resolves when done, rejects with a status code.
+   */
+  static async deletePlaylists(playlistIds) {
+    const uris = playlistIds.map(id => 'spotify:playlist:' + id);
+    for (const chunk of this.divideArray(uris, URIS_PER_LIBRARY_REQUEST)) {
+      const params = new URLSearchParams({ uris: chunk.join(',') });
+      await this.request(BASE_URL + 'me/library?' + params, { method: 'DELETE' });
+    }
   }
 
   static fetchPlaylistById(id) {
-    return new Promise(async (resolve, reject) => {
-      await fetch(BASE_URL + 'playlists/' + id, {
-        headers: { Authorization: 'Bearer ' + this.accessToken },
-        method: 'GET',
-      }).then(async res => {
-        if (!res.ok) {
-          reject(res.status);
-        } else {
-          return resolve(res.json());
-        }
-      });
-    });
+    return this.request(BASE_URL + 'playlists/' + id);
   }
 
   /**
-   * Helper method for the getSongData method to make the fetch request
-   * that gets the track data for a given playlist. URL includes offset so we
-   * can get all songs.
-   * @param {string} url The URL to access the Spotify API with
-   * @returns {Promise} A promise that is resolved when the Spotify API responds
-   * with the song data. Rejects on any API error.
+   * Gets the current user's playlists, and optionally the songs in each one.
+   * @param {boolean} filterByMonth If true, only month-named playlists are kept.
+   * @param {boolean} fetchSongs If true, also fetches each playlist's songs.
+   * @returns {Promise} Resolves with { playlists, songs } where songs[i] is the
+   * song list for playlists[i] (songs is only set when fetchSongs is true).
    */
-  static fetchSongs(url) {
-    // Fetch until we get less than the max limit (reached the end)
-    return new Promise(async (resolve, reject) => {
-      await fetch(url, {
-        headers: { Authorization: 'Bearer ' + this.accessToken }
-      }).then(async res => {
-        if (!res.ok) {
-          // Some other error (API key, API down, etc.) (don't try again)
-          reject(res.status);
-        } else {
-          return res.json();
-        }
-      }).then(json => {
-        if (json && !json.error && json.items.length > 0) {
-          resolve(json.items);
-        }
+  static async getPlaylistData(filterByMonth, fetchSongs) {
+    this.resetLoadingStatus();
+    let playlists = await this.repeatedlyFetch(BASE_URL + 'me/playlists', PLAYLISTS_PER_REQUEST,
+      (items, json) => {
+        this.loadingStatus.playlistsFound = items.length;
+        this.loadingStatus.playlistsTotal = json && typeof json.total === 'number' ? json.total : null;
       });
-    });
+    // Spotify can return null entries for playlists that no longer exist.
+    playlists = playlists.filter(Boolean);
+    this.loadingStatus.playlistsFound = playlists.length;
+    if (filterByMonth) {
+      playlists = filterPlaylistsByMonth(playlists);
+      this.loadingStatus.filteredOut = this.loadingStatus.playlistsFound - playlists.length;
+    }
+
+    if (!fetchSongs) {
+      return { playlists };
+    }
+    const songs = await this.getSongData(playlists);
+    return { playlists, songs };
   }
 
   /**
-   * Get playlist data from Spotify API and call API again for each playlist to
-   * get the song data.
-   *
-   * @param {boolean} filterByMonth If true, playlists are filtered to only
-   * include month like names.
-   * @param {boolean} fetchSongs If true, will also fetch the songs for
-   * each playlist.
-   * @returns {Promise} A promise that when resolved, contains a map with
-   * 'playlist' holding the playlists array and 'songs' holding arrays of songs
-   * for each corresponding playlist.
-   */
-  static getPlaylistData(filterByMonth, fetchSongs) {
-    const url = BASE_URL + 'me/playlists';
-    return new Promise(async (resolve, reject) => {
-      this.repeatedlyFetch(url, PLAYLISTS_PER_REQUEST, 'GET').then(playlists => {
-        if (playlists.length > 0 && filterByMonth) {
-          playlists = filterPlaylistsByMonth(playlists);
-        } 
-
-        if (playlists.length === 0) {
-          resolve({ 'playlists': playlists});
-        }
-
-        if (fetchSongs) {
-          this.getSongData(playlists).then(songs => {
-            resolve({
-              'playlists': playlists,
-              'songs': songs
-            });
-          }).catch(reject);
-        } else {
-          resolve({ 'playlists': playlists });
-        }
-      }).catch(reject);
-    });
-  }
-
-  /**
-   * Get song data using promise from the playlist's link to its
-   * details. This only adds the relevant properties to the song list object.
+   * Fetches the songs of every given playlist. Updates the loading progress
+   * (one step per finished playlist) as it goes.
    * @param {Array} playlists An array of playlists.
-   * @returns {Promise} A promise that when resolved, returns an
-   * array of song objects corresponding to each playlist.
+   * @returns {Promise} Resolves with an array where index i holds the song
+   * objects for playlists[i], in playlist order.
    */
-  static getSongData(playlists) {
-    const limit = SONGS_PER_ADD_REQUEST;
+  static async getSongData(playlists) {
+    if (!this.loadingStatus) {
+      this.resetLoadingStatus();
+    }
     this.loadingTotal = playlists.length;
     this.loadingProgress = 0;
-    let songs = new Array(playlists.length).fill([]);
-    // Current request count. Hitting MAX_REQUESTS_PER_BATCH sleeps and resets requestCount.
-    let requestCount = 0;
-
-    return new Promise(async (resolve, reject) => {
-      for (let i = 0; i < playlists.length; i++) {
-        if (playlists[i].tracks.total === 0) {
-          this.loadingProgress++;
-          if (this.loadingProgress === playlists.length) {
-            resolve(songs);
-          }
-        }
-
-        for (let j = 0; j < playlists[i].tracks.total;) {
-          if (requestCount === MAX_REQUESTS_PER_BATCH) { // wait to cool down the Spotify API
-            requestCount = 0;
-            await SLEEP_TIMER();
-          } else {
-            let url = playlists[i].tracks.href + '?' + new URLSearchParams({ limit, offset: j });
-            j += limit;
-            requestCount++;
-            this.fetchSongs(url).then(tracks => {
-              songs[i] = songs[i].concat(tracks.map(song => ({
-                added_at: song.added_at,
-                artist: song.track ? this.combineArtists(song.track.artists) : '',
-                duration: song.track ? song.track.duration_ms / 1000 : 0,
-                id: song.track ? song.track.id : '',
-                image: song.track ? song.track.album.images[0] : null,
-                isLocalFile: song.is_local,
-                name: song.track ? song.track.name : '',
-                uri: song.track ? song.track.uri : '',
-              })));
-              this.loadingProgress++;
-              if (this.loadingProgress === playlists.length) {
-                resolve(songs);
-              }
-            }).catch(reject);
-          }
-        }
-      }
+    Object.assign(this.loadingStatus, {
+      phase: 'songs',
+      songsExpected: playlists.reduce((sum, p) => sum + getTrackCount(p), 0),
+      songsLoaded: 0,
     });
+    const songs = new Array(playlists.length);
+    const inProgress = new Set();
+
+    let next = 0;
+    const worker = async () => {
+      while (next < playlists.length) {
+        const i = next++;
+        inProgress.add(playlists[i].name);
+        this.loadingStatus.current = Array.from(inProgress);
+        songs[i] = await this.fetchPlaylistSongs(playlists[i]);
+        inProgress.delete(playlists[i].name);
+        this.loadingStatus.current = Array.from(inProgress);
+        this.loadingStatus.songsLoaded += songs[i].length;
+        this.loadingProgress++;
+      }
+    };
+
+    const workerCount = Math.min(MAX_CONCURRENT_PLAYLISTS, playlists.length);
+    await Promise.all(Array.from({ length: workerCount }, worker));
+    return songs;
   }
 
   /**
-   * Method to fetch all the items from an API endpoint (since Spotify limits
-   * the items fetched per request). Repeats until the number of items returned
-   * is less than the limit.
-   * @param {string} baseUrl The base url before adding limit and offset.
-   * @param {number} limit The limit of items per request.
-   * @returns {Promise} A promise resolving to an array of items.
+   * Fetches all songs in a single playlist and maps them to the song objects
+   * the app uses. Playlists the user can't read the contents of (Spotify only
+   * returns contents of playlists the user owns or collaborates on) return [].
+   * @param {JSON} playlist A Spotify playlist object.
+   * @returns {Promise<Array>} The playlist's songs, in playlist order.
    */
-  static repeatedlyFetch(baseUrl, limit, method) {
+  static async fetchPlaylistSongs(playlist) {
+    if (!playlist || (!playlist.items && !playlist.tracks) || getTrackCount(playlist) === 0) {
+      return [];
+    }
+
+    try {
+      const url = BASE_URL + 'playlists/' + playlist.id + '/items';
+      const items = await this.repeatedlyFetch(url, SONGS_PER_FETCH_REQUEST);
+      return items.map(entry => this.toSong(entry));
+    } catch (status) {
+      if (status === 403 || status === 404) {
+        return [];
+      }
+      throw status;
+    }
+  }
+
+  /**
+   * Converts a playlist item from the API into the song object the app uses.
+   * Handles both the current ("item") and legacy ("track") field names.
+   * @param {JSON} entry A playlist item object from the API.
+   * @returns {JSON} A song object.
+   */
+  static toSong(entry) {
+    const track = entry.item || entry.track;
+    const images = track && track.album && track.album.images;
+    return {
+      added_at: entry.added_at,
+      artist: track ? this.combineArtists(track.artists) : '',
+      duration: track ? track.duration_ms / 1000 : 0,
+      id: track ? track.id : '',
+      image: images && images.length > 0 ? images[0] : null,
+      isLocalFile: entry.is_local,
+      name: track ? track.name : '',
+      uri: track ? track.uri : '',
+    };
+  }
+
+  /**
+   * Fetches every page of a paginated endpoint by following "next" links.
+   * @param {string} baseUrl The URL before limit and offset are added.
+   * @param {number} limit The number of items per request.
+   * @returns {Promise} Resolves with all items, rejects with a status code.
+   */
+  static async repeatedlyFetch(baseUrl, limit, onPage) {
     let items = [];
     let nextUrl = baseUrl + '?' + new URLSearchParams({ limit, offset: 0 });
 
-    // Fetch until we get less than the max limit (reached the end)
-    return new Promise(async (resolve, reject) => {
-      while (nextUrl !== null) {
-        const json = await fetch(nextUrl, {
-          headers: { Authorization: 'Bearer ' + this.accessToken },
-          method: method,
-        }).then(async (res, nextUrl) => {
-          if (!res.ok) {
-            // Some other error (API key, API down, etc.) (don't try again)
-            nextUrl = null;
-            reject(res.status);
-          } else {
-            return res.json();
-          }
-        });
-
-        if (json && !json.error) {
-          nextUrl = json.next;
-          if (json.items.length > 0) {
-            items = items.concat(json.items);
-          }
-        }
+    while (nextUrl) {
+      const json = await this.request(nextUrl);
+      if (json && Array.isArray(json.items)) {
+        items = items.concat(json.items);
       }
-      resolve(items);
-    });
-  }
-
-  /**
-   * Helper function to throw an error if the response from the Spotify API
-   * was not OK.
-   * @param {object} res Response from our API call.
-   * @returns {object} The response object, or throws an error.
-   */
-  static statusCheck(res) {
-    if (!res.ok) {
-      throw res.status;
+      if (onPage) {
+        onPage(items, json);
+      }
+      nextUrl = json ? json.next : null;
     }
-    return res;
+    return items;
   }
 
   /**
-   * Helper function to combine multiple artists into 1 comma separated string.
+   * Combines multiple artists into 1 comma separated string.
    * @param {Array} artists Array of artist objects
    * @returns {string} A comma separated string of artist names.
    */
   static combineArtists(artists) {
-    if (artists.length === 1) {
-      return artists[0].name;
-    }
-
-    let joined = '';
-    artists.forEach((artist) => {
-      joined += artist.name + ', ';
-    });
-
-    // Cut out the last ', '
-    return joined.substring(0, joined.length - 2);
+    return (artists || []).map(artist => artist.name).filter(Boolean).join(', ');
   }
 
   /**
-   * Helper function to divide the input array into slices that are each
-   * 'maxLength' long. This is needed because the Spotify API only accepts up to
-   * 100 songs per add attempt, so we have to split it up.
+   * Divides the input array into slices that are each at most 'maxLength'
+   * long. Returns [] for an empty array.
    * @param {Array} array The array to divide
    * @param {number} maxLength The max size of each new smaller array.
-   * @returns {Array} An array containing each divided arrray.
+   * @returns {Array} An array containing each divided array.
    */
   static divideArray(array, maxLength) {
-    let newArray = [];
-    let start = 0, end = 0, count = 0;
-    do {
-      start = maxLength * count;
-      end = Math.min(maxLength * (count + 1), array.length);
-      newArray.push(array.slice(start, end));
-      count++;
-    } while (end !== array.length);
-    return newArray;
+    const divided = [];
+    for (let i = 0; i < array.length; i += maxLength) {
+      divided.push(array.slice(i, i + maxLength));
+    }
+    return divided;
   }
 
   /**
    * Imported songs don't have an id, so we need a dummy id so we can use it as
-   * a key. When fetching from the Spotify API, we just check if the value
-   * returned is valid since the id won't return anything/
-   * @returns {string} A 16 char string.
+   * a key.
+   * @returns {string} A 12 char string.
    */
   static generateRandomId() {
     return Math.floor((1 + Math.random()) * 0x1000000000000)
@@ -343,35 +282,48 @@ export default class SpotifyPlaylistManager {
       .substring(1);
   }
 
+  static resetLoadingStatus() {
+    this.loadingProgress = 0;
+    this.loadingTotal = undefined;
+    this.loadingStatus = {
+      current: [],
+      filteredOut: 0,
+      phase: 'playlists',
+      playlistsFound: 0,
+      playlistsTotal: null,
+      songsExpected: 0,
+      songsLoaded: 0,
+    };
+  }
+
   /**
-   * Returns the loading total for a playlist loading request.
-   * @returns {number} The loading total.
+   * Returns a snapshot of what is currently being loaded, for progress UIs.
+   * @returns {object} { phase: 'playlists' | 'songs', playlistsFound,
+   * playlistsTotal, filteredOut, playlistsDone, playlistsToLoad, songsLoaded,
+   * songsExpected, current: [names of playlists being loaded] }
    */
+  static getLoadingStatus() {
+    const status = this.loadingStatus || {};
+    return {
+      ...status,
+      current: (status.current || []).slice(),
+      playlistsDone: this.loadingProgress || 0,
+      playlistsToLoad: this.loadingTotal || 0,
+    };
+  }
+
   static getLoadingTotal() {
     return this.loadingTotal;
   }
 
-  /**
-   * Returns the loading progress for a playlist loading request.
-   * Progress is a number between 0 and loadingTotal.
-   * @returns {number} The loading progress.
-   */
   static getLoadingProgress() {
     return this.loadingProgress;
   }
 
-  /**
-   * Returns the global Spotify access token
-   * @returns {string} The Spotify access token
-   */
   static getAccessToken() {
     return this.accessToken;
   }
 
-  /**
-   * Sets the global access token that all the Spotify fetch requests can use
-   * @param {string} accessToken The access token provided by Spotify.
-   */
   static setAccessToken(accessToken) {
     this.accessToken = accessToken;
   }

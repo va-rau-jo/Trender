@@ -27,12 +27,18 @@ const styles = () => ({
     width: '100%',
   },
   playButton: {
+    backgroundColor: SHARED_STYLES.GREEN,
     borderRadius: SHARED_STYLES.BORDER_RADIUS_CIRCLE,
+    boxShadow: '0 6px 16px rgba(30, 215, 96, 0.35)',
+    boxSizing: 'border-box',
     cursor: 'pointer',
-    padding: '0.3vw',
-    width: '3vh',
+    filter: 'none',
+    height: 48,
+    padding: 15,
+    transition: 'transform 120ms',
+    width: 48,
     '&:hover': {
-      backgroundColor: SHARED_STYLES.BUTTON_HOVER_COLOR
+      transform: 'scale(1.06)',
     },
   },
   playButtonContainer: {
@@ -50,7 +56,7 @@ const styles = () => ({
     width: '95%'
   },
   timeLabel: {
-    color: '#666666',
+    color: '#6b6f6c',
     fontSize: SHARED_STYLES.FONT_SIZE_SMALL,
   },
   volumeContainer: {
@@ -72,6 +78,7 @@ const styles = () => ({
 
 const overrides = {
   progressSlider: {
+    color: '#1db954',
     height: '0.5vh',
     padding: '0.5vh 0 0 0',
     '& .MuiSlider-thumb': {
@@ -93,7 +100,7 @@ const overrides = {
     },
   },
   volumeSlider: {
-    color: '#111111',
+    color: '#2a2a2a',
     height: '0.5vh',
     padding: 0,
     '& .MuiSlider-thumb': {

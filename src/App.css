@@ -17,24 +17,36 @@ html {
 }
 
 body {
-  background-color: #F2F2F2;
-  background-image: url('./images/logo_gray.png');
-  background-repeat: repeat;
+  background-color: #f5f6f5 !important;
+  color: #0b0b0b;
   height: 100%;
   margin: 0;
 }
 
-.page {
-  align-items: stretch;
-  display: flex;
-  flex-direction: row;
-  width: 100%;
+/* The light content canvas with a subtle music icon pattern */
+.music-canvas {
+  background-color: #f5f6f5;
+  background-image:
+    radial-gradient(1200px 500px at 80% -10%, rgba(30, 215, 96, 0.10), transparent 60%),
+    url('./images/music-pattern.svg');
+  background-repeat: no-repeat, repeat;
+  background-size: auto, 280px 280px;
+}
+
+/* The dark version, for hero panels */
+.music-canvas-dark {
+  background-color: #121212;
+  background-image:
+    radial-gradient(700px 420px at 15% 0%, rgba(30, 215, 96, 0.22), transparent 65%),
+    url('./images/music-pattern-dark.svg');
+  background-repeat: no-repeat, repeat;
+  background-size: auto, 280px 280px;
 }
 
 /* custom scrollbar */
 ::-webkit-scrollbar {
-  height: 2.2vh; /* Horizontal scrollbar's height */
-  width: 2.2vh; /* Vertical scrollbar's width */
+  height: 10px;
+  width: 10px;
 }
 
 ::-webkit-scrollbar-track {
@@ -42,30 +54,92 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #a0a2a3;
-  border-radius: 2vh;
-  border: 0.5vh solid transparent;
+  background-color: #cfd3cf;
+  border-radius: 999px;
+  border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #a8bbbf;
+  background-color: #9a9e9b;
 }
 
-/* React tab system formatting */
-.react-tabs__tab {
-  border: 0.1vh solid transparent;
-  border-radius: 0.5vh 0.5vh 0 0;
-  bottom: -0.1vh;
-  cursor: pointer;
+.dark-scroll::-webkit-scrollbar-thumb {
+  background-color: #3a3a3a;
+}
+
+/* React tabs styled as a segmented control */
+.react-tabs__tab-list {
+  background: #eef0ee;
+  border-radius: 999px;
   display: flex;
-  flex-grow: 1;
-  justify-content: center;
-  padding: 0.5vh 0;
-  position: relative;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+}
+
+.react-tabs__tab {
+  border-radius: 999px;
+  color: #6b6f6c;
+  cursor: pointer;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  list-style: none;
+  padding: 8px 0;
+  text-align: center;
+  transition: background-color 150ms, color 150ms;
   user-select: none;
 }
 
+.react-tabs__tab:hover {
+  color: #0b0b0b;
+}
+
 .react-tabs__tab--selected {
+  background: #0b0b0b;
+  color: #ffffff;
+}
+
+.react-tabs__tab--selected:hover {
+  color: #ffffff;
+}
+
+.react-tabs__tab:focus-visible {
+  outline: 2px solid #1db954;
+}
+
+.react-tabs__tab-panel {
+  display: none;
+}
+
+.react-tabs__tab-panel--selected {
+  display: block;
+}
+
+/* Inputs share one modern look */
+input[type='text'], input[type='search'], input:not([type]), textarea {
   background: #fff;
+  border: 1px solid #dadddb;
+  border-radius: 12px;
+  box-sizing: border-box;
+  color: #0b0b0b;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+input:not([type]):focus, input[type='text']:focus, input[type='search']:focus, textarea:focus {
+  border-color: #1db954;
+  box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.22);
+}
+
+input[type='checkbox'] {
+  accent-color: #1db954;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
 }

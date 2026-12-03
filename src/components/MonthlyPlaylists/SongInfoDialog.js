@@ -11,89 +11,105 @@ import { SHARED_STYLES } from '../../utils/sharedStyles';
 import PlaybackMenu from './PlaybackMenu';
 import SpotifyPlaybackManager from '../../utils/Spotify/SpotifyPlaybackManager';
 
-import imageClose from '../../images/close.png';
 
 const styles = () => ({
-  analysisDiv: {
-    backgroundColor: '#EEEEEE',
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    display: 'flex',
-    flexDirection: 'column',
-    marginTop: '1vh',
-    padding: '0 1vw 1vh 1vw'
-  },
-  contentHeader: {
-    display: 'flex',
-  },
   closeButton: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS_CIRCLE,
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    border: 'none',
+    borderRadius: '50%',
+    color: SHARED_STYLES.WHITE,
     cursor: 'pointer',
-    height: '3vh',
-    padding: '0.5vh 0.4vw',
+    display: 'flex',
+    height: 34,
+    justifyContent: 'center',
     position: 'absolute',
-    right: '0.5vw',
-    top: '0.5vh',
-    '&:hover': {
-      backgroundColor: SHARED_STYLES.BUTTON_HOVER_COLOR
-    },
+    right: 16,
+    top: 16,
+    width: 34,
+    '&:hover': { backgroundColor: 'rgba(255, 255, 255, 0.2)' },
+    '&:focus-visible': { outline: '2px solid ' + SHARED_STYLES.GREEN },
   },
   dialogContent: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
-    padding: '2vh 4vw !important',
+    padding: '0 !important',
   },
-  playDiv: {
-    alignItems: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  songArtist: {
-    fontSize: '2.2vh',
-    fontWeight: 'bold',
-    whiteSpace: 'pre-wrap'
-  },
-  songDescription: {
-    alignItems: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    flexGrow: '1',
-    justifyContent: 'center',
-    marginLeft: '1vw',
+  error: {
+    backgroundColor: 'rgba(229, 72, 77, 0.10)',
+    borderRadius: 12,
+    color: '#b3262b',
+    fontSize: 14,
+    fontWeight: 600,
+    margin: '0 28px 16px',
+    padding: '10px 14px',
     textAlign: 'center',
   },
+  header: {
+    alignItems: 'center',
+    color: SHARED_STYLES.WHITE,
+    display: 'flex',
+    gap: 20,
+    padding: '28px 60px 28px 28px',
+    position: 'relative',
+  },
+  history: {
+    display: 'grid',
+    gap: 10,
+    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+    padding: '4px 28px 28px',
+  },
+  playDiv: {
+    padding: '18px 28px 14px',
+  },
+  songArtist: {
+    color: SHARED_STYLES.ON_DARK_MUTED,
+    fontSize: 15,
+    fontWeight: 500,
+    marginTop: 4,
+  },
   songImage: {
-    borderRadius: '1vh',
-    height: '15vh',
+    borderRadius: 12,
+    boxShadow: '0 12px 30px rgba(0, 0, 0, 0.45)',
+    flexShrink: 0,
+    height: 120,
+    objectFit: 'cover',
+    width: 120,
   },
   songTitle: {
-    fontSize: '3vh',
-    fontWeight: 'bold',
-    whiteSpace: 'pre-wrap'
+    fontSize: 24,
+    fontWeight: 800,
+    letterSpacing: '-0.02em',
+    lineHeight: 1.15,
   },
-  timespanDescription: {
-    display: 'flex',
-    justifyContent: 'space-around',
-    marginTop: '1vh'
+  eyebrow: {
+    color: SHARED_STYLES.GREEN,
+    fontSize: 11,
+    fontWeight: 800,
+    letterSpacing: '0.1em',
+    marginBottom: 6,
+    textTransform: 'uppercase',
   },
-  timespanExplanation: {
-    fontSize: SHARED_STYLES.FONT_SIZE_LARGE,
+  stat: {
+    backgroundColor: SHARED_STYLES.SURFACE_ALT,
+    borderRadius: 14,
+    padding: '14px 16px',
   },
-  timespanHeader: {
-    color: '#333333',
-    fontSize: SHARED_STYLES.FONT_SIZE_LARGE,
+  statHighlight: {
+    backgroundColor: SHARED_STYLES.DARK,
+    color: SHARED_STYLES.WHITE,
+    '& $statLabel': { color: SHARED_STYLES.ON_DARK_MUTED },
+    '& $statValue': { color: SHARED_STYLES.GREEN },
   },
-  timespanResultDiv: {
-    display: 'flex',
-    justifyContent: 'center',
-    marginTop: '1vh'
+  statLabel: {
+    color: SHARED_STYLES.MUTED,
+    fontSize: 11,
+    fontWeight: 800,
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase',
   },
-  timespanSection: {
-    alignItems: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  timespanValue: {
-    fontSize: SHARED_STYLES.FONT_SIZE_XLARGE,
+  statValue: {
+    fontSize: 17,
+    fontWeight: 800,
+    marginTop: 4,
   },
 });
 
@@ -102,13 +118,34 @@ class SongInfoDialog extends Component {
     super(props);
 
     this.state = { progress: 0, volume: 0.1 };
+  }
+
+  componentDidMount() {
     this.connectToPlayer();
   }
 
+  componentDidUpdate(prevProps) {
+    // The Spotify SDK loads asynchronously, so the player can arrive after
+    // this dialog has already been created.
+    if (!prevProps.spotifyPlayer && this.props.spotifyPlayer) {
+      this.connectToPlayer();
+    }
+    // Stop the progress bar when the dialog is closed or another song is shown.
+    if ((prevProps.isOpen && !this.props.isOpen) || prevProps.song !== this.props.song) {
+      this.stopProgressInterval();
+      if (this.state.songStarted || this.state.songProgress) {
+        this.setState({ songPaused: false, songProgress: 0, songStarted: false });
+      }
+    }
+  }
+
   componentWillUnmount() {
-    this.setState({ songPaused: false, songStarted: false });
-    this.props.spotifyPlayer.removeListener('ready');
-    this.props.spotifyPlayer.removeListener('not_ready');
+    this.unmounted = true;
+    this.stopProgressInterval();
+    if (this.props.spotifyPlayer) {
+      this.props.spotifyPlayer.removeListener('ready');
+      this.props.spotifyPlayer.removeListener('not_ready');
+    }
   }
 
   /**
@@ -116,6 +153,10 @@ class SongInfoDialog extends Component {
    * Stores the device id for later usage.
    */
   connectToPlayer = () => {
+    if (!this.props.spotifyPlayer || this.connectedPlayer === this.props.spotifyPlayer) {
+      return;
+    }
+    this.connectedPlayer = this.props.spotifyPlayer;
     this.props.spotifyPlayer.addListener('ready', ({ device_id }) => {
       this.setState({
         loadingState: 'spotify player ready',
@@ -131,7 +172,7 @@ class SongInfoDialog extends Component {
 
     this.props.spotifyPlayer.connect()
       .then(_ => {
-        if (!this.state.unmounted) {
+        if (!this.unmounted) {
           this.setState({ loadingState: 'connected to player' });
         }
     });
@@ -142,8 +183,12 @@ class SongInfoDialog extends Component {
    * Pauses the song if it is playing and closes the dialog.
    */
   onClose = () => {
-    this.props.spotifyPlayer.pause();
-    this.props.spotifyPlayer.seek(0);
+    this.stopProgressInterval();
+    if (this.props.spotifyPlayer && this.state.songStarted) {
+      this.props.spotifyPlayer.pause();
+      this.props.spotifyPlayer.seek(0);
+    }
+    this.setState({ songPaused: false, songProgress: 0, songStarted: false });
     this.props.onClose();
   }
 
@@ -158,7 +203,9 @@ class SongInfoDialog extends Component {
     progress = this.props.song.duration * (progress / 100);
     if (progress !== this.state.progress) {
       this.setState({songProgress: progress});
-      this.props.spotifyPlayer.seek(progress * 1000);
+      if (this.props.spotifyPlayer) {
+        this.props.spotifyPlayer.seek(progress * 1000);
+      }
     }
   }
 
@@ -173,7 +220,9 @@ class SongInfoDialog extends Component {
     volume = volume / 100;
     if (volume !== this.state.volume) {
       this.setState({volume: volume});
-      this.props.spotifyPlayer.setVolume(volume);
+      if (this.props.spotifyPlayer) {
+        this.props.spotifyPlayer.setVolume(volume);
+      }
     }
   }
 
@@ -183,12 +232,19 @@ class SongInfoDialog extends Component {
    * needed.
    */
   playSong = () => {
-    SpotifyPlaybackManager.playSong(this.props.song.uri, this.state.songProgress * 1000)
+    if (!this.state.spotifyPlayerReady) {
+      this.setState({ error: 'The Spotify player is still connecting, try again in a moment' });
+      return;
+    }
+    SpotifyPlaybackManager.playSong(this.props.song.uri, Math.round((this.state.songProgress || 0) * 1000))
       .then(async res => {
         if (res.status === 403) {
           this.setState({ error: 'Spotify Premium is required to play songs' });
+        } else if (!res.ok) {
+          this.setState({ error: 'Could not play song (error ' + res.status + ')' });
         } else {
           this.setState({
+            error: undefined,
             songPaused: false,
             songProgress: !this.state.songProgress ? 0 : this.state.songProgress,
             songStarted: true,
@@ -205,6 +261,7 @@ class SongInfoDialog extends Component {
    * bar moves while the song plays. On pause, this should be cleared.
    */
   startProgressInterval = () => {
+    this.stopProgressInterval();
     this.setState({ songProgressInterval: setInterval(() => {
       this.props.spotifyPlayer.getCurrentState().then(res => {
         if (res) {
@@ -254,62 +311,52 @@ class SongInfoDialog extends Component {
     const listenTime = getListenTime(songFirstAdded, songRemoved);
 
     return (
-        <Dialog open={true} onClose={this.onClose}
-          PaperProps={{ style: { maxWidth: '60vw', minWidth: '35vw' } }}>
-          <DialogContent className={classes.dialogContent}>
-            <img alt='close' className={classes.closeButton} src={imageClose} onClick={this.onClose} />
-            <div className={classes.contentHeader}>
-              <img className={classes.songImage} src={verifyImageUrl(song)} alt={song.name}/>
-              <div className={classes.songDescription}>
-                <Typography className={classes.songTitle} variant='h1'>
-                  {song.name}
-                </Typography>
-                <Typography className={classes.songArtist} variant='h2'>
-                  {artistText}
-                </Typography>
-              </div>
+      <Dialog open={true} onClose={this.onClose} aria-label={song.name}
+        PaperProps={{ style: { maxWidth: 560, width: '92vw', overflow: 'hidden' } }}>
+        <DialogContent className={classes.dialogContent}>
+          <div className={[classes.header, 'music-canvas-dark'].join(' ')}>
+            <button type='button' className={classes.closeButton} onClick={this.onClose} aria-label='Close'>
+              <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor'
+                strokeWidth='2.5' strokeLinecap='round' aria-hidden='true'><path d='M6 6l12 12M18 6 6 18' /></svg>
+            </button>
+            <img className={classes.songImage} src={verifyImageUrl(song)} alt='' />
+            <div style={{ minWidth: 0 }}>
+              <Typography className={classes.eyebrow} component='div'>Song</Typography>
+              <Typography className={classes.songTitle} variant='h1'>{song.name}</Typography>
+              <Typography className={classes.songArtist} variant='h2'>{artistText}</Typography>
             </div>
-            {song.id ?
-              <div className={classes.playDiv}>
-                <PlaybackMenu
-                  onProgressChange={this.onProgressChange}
-                  onVolumeChange={this.onVolumeChange}
-                  playSong={this.playSong}
-                  songPaused={this.state.songPaused}
-                  songProgress={this.state.songProgress ?? 0}
-                  songStarted={this.state.songStarted}
-                  toggleSong={this.toggleSong}
-                  song={song}
-                  volume={this.state.volume ?? 0}/>
-              </div> : null }
-            <div className={classes.analysisDiv}>
-              <div className={classes.timespanDescription}>
-                <div className={classes.timespanSection}>
-                  <Typography className={classes.timespanHeader} variant='h6'>
-                    First Added
-                  </Typography>
-                  <Typography className={classes.timespanValue} variant='body1'>
-                    {formatReadableDate(songFirstAdded)}
-                  </Typography>
-                </div>
-                {songRemoved ?
-                  <div className={classes.timespanSection}>
-                    <Typography className={classes.timespanHeader} variant='h6'>
-                      Removed
-                    </Typography>
-                    <Typography className={classes.timespanValue} variant='body1'>
-                      {songRemoved}
-                    </Typography>
-                  </div> : null}
-              </div>
-              <div className={classes.timespanResultDiv}>
-                <Typography className={classes.timespanExplanation} variant='body1'>
-                  You {!songRemoved ? 'have' : ''} listened to this song for
-                  {' '}{listenTime}{' '}
-                  months!
-                </Typography>
-              </div>
+          </div>
+          {song.id ?
+            <div className={classes.playDiv}>
+              <PlaybackMenu
+                onProgressChange={this.onProgressChange}
+                onVolumeChange={this.onVolumeChange}
+                playSong={this.playSong}
+                songPaused={this.state.songPaused}
+                songProgress={this.state.songProgress ?? 0}
+                songStarted={this.state.songStarted}
+                toggleSong={this.toggleSong}
+                song={song}
+                volume={this.state.volume ?? 0}/>
+            </div> : <div style={{ height: 20 }} />}
+          {this.state.error ?
+            <Typography className={classes.error} variant='body2' role='alert'>
+              {this.state.error}
+            </Typography> : null}
+          <div className={classes.history}>
+            <div className={classes.stat}>
+              <div className={classes.statLabel}>First added</div>
+              <div className={classes.statValue}>{formatReadableDate(songFirstAdded)}</div>
             </div>
+            <div className={classes.stat}>
+              <div className={classes.statLabel}>{songRemoved ? 'Removed' : 'Status'}</div>
+              <div className={classes.statValue}>{songRemoved || 'Still in rotation'}</div>
+            </div>
+            <div className={[classes.stat, classes.statHighlight].join(' ')}>
+              <div className={classes.statLabel}>{songRemoved ? 'You listened for' : 'Listening for'}</div>
+              <div className={classes.statValue}>{listenTime} month{listenTime === 1 ? '' : 's'}</div>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     );

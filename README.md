@@ -8,7 +8,32 @@ Assuming you have the Trender Server correctly set up, navigate to this folder a
 
 `npm install` and `npm start` to run the client locally.
 
-By default, the client runs on localhost:3000, and redirects to the server to retrieve an access token from Spotify (localhost:8888).
+Open the client at **http://127.0.0.1:3000** (not `localhost`). Spotify no longer accepts `localhost` redirect URIs, so the server
+uses `http://127.0.0.1:8888/callback` and sends you back to `http://127.0.0.1:3000/home` after login.
+
+To point the client at a deployed server instead of the default, set `REACT_APP_SERVER_URL` (e.g. in a `.env` file):
+
+```
+REACT_APP_SERVER_URL=https://my-trender-server.example.com
+```
+
+## Demo mode
+
+Open **http://127.0.0.1:3000/home?demo** while running `npm start` to browse the app with generated sample playlists,
+without a Spotify account or the server. Demo mode only exists in development builds (or builds made with
+`REACT_APP_DEMO=true`). Logging out turns it off.
+
+## Tests
+
+`npm test` runs all tests (helpers, the Spotify API layer with a mocked `fetch`, and the app shell).
+`npm run test-utils` runs only the helper/Spotify utility tests.
+
+## Spotify API notes (2026)
+
+- Development Mode apps require the app owner to have Spotify Premium, and are limited to a handful of allowlisted users.
+- Playlist contents are only returned for playlists you own or collaborate on, so followed playlists show 0 songs.
+- "Deleting" a playlist removes it from your library (`DELETE /me/library`), which needs the `user-library-modify` scope.
+  Log out and back in once after updating so the new scope is granted.
 
 # Deployment
 

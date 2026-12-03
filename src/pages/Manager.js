@@ -11,10 +11,10 @@ import { Tab, Tabs, TabList, TabPanel } from 'react-tabs';
 import LoadingIndicator from '../components/LoadingIndicator';
 import ProgressIndicator from '../components/ProgressIndicator';
 import PlaylistList from '../components/Manager/PlaylistList';
-import { SHARED_STYLES } from '../utils/sharedStyles';
+import SessionState from '../components/SessionState';
+import { SHARED_STYLES as S } from '../utils/sharedStyles';
 import SpotifyPlaylistManager from '../utils/Spotify/SpotifyPlaylistManager';
-import Login from './Login';
-import { filterDeletedPlaylists, SOFT_MONTH_MATCH } from '../utils/helpers';
+import { filterDeletedPlaylists, getTrackCount, SOFT_MONTH_MATCH } from '../utils/helpers';
 
 /**
  * This is preferred over using an external css file for styling because React
@@ -24,213 +24,213 @@ import { filterDeletedPlaylists, SOFT_MONTH_MATCH } from '../utils/helpers';
  */
 const styles = () => ({
   actionButton: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
-    fontSize: SHARED_STYLES.FONT_SIZE_LARGE,
-    height: SHARED_STYLES.BUTTON_HEIGHT,
-    minWidth: '0',
-    padding: '2.5vh 2vw',
-  },
-  body: {
-    height: '100%',
-  },
-  checkboxDiv: {
-    display: 'flex',
-    flexDirection: 'column',
-    height: '15vh',
-    justifyContent: 'space-evenly',
-    margin: '2.5vh auto',
-    textAlign: 'left',
-    width: 'fit-content',
-  },
-  checkboxGroup: {
-    alignItems: 'center',
-    display: 'flex',
-  },
-  createdPlaylistMessage: {
-    color: 'green',
-    fontSize: SHARED_STYLES.FONT_SIZE_XLARGE,
-    fontWeight: 'bold',
-  },
-  createTabPanel: {
-    paddingTop: '3vh',
-  },
-  deletePlaylistsBtnDiv: {
-    marginTop: '2vh',
-  },
-  deletePlaylistsFooterDiv: {
-    marginTop: '4vh',
-  },
-  deletePlaylistsItem: {
-    alignItems: 'center',
-    display: 'flex',
-    justifyContent: 'center',
-    padding: '1vh 0vw',
-  },
-  deletePlaylistsItemTitle: {
-    display: 'inline',
-    fontSize: SHARED_STYLES.FONT_SIZE_LARGE,
-    fontWeight: 'bold',
-    overflowX: 'hidden',
-    textOverflow: 'ellipsis',
-  },
-  deletePlaylistsItemSongs: {
-    display: 'inline',
-    fontSize: SHARED_STYLES.FONT_SIZE_SMALL,
-    marginLeft: '1vw',
-    whiteSpace: 'nowrap',
-  },
-  deletePlaylistsList: {
-    backgroundColor: '#d1edf9',
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    listStyle: 'none',
-    margin: '0 1vw 1vh 1vw',
-    maxHeight: '50vh',
-    overflowY: 'scroll',
-    paddingLeft: '2vw',
-  },
-  deletePlaylistTitle: {
-    fontSize: SHARED_STYLES.FONT_SIZE_HEADER,
-    margin: '2vh 0 0.5vh 0',
-  },
-  deleteTabPanel: {
-    display: 'flex',
-    flexDirection: 'column',
-    paddingTop: '3vh',
-  },
-  descriptionTextbox: {
-    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
-  },
-  filterButton: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
-    fontSize: SHARED_STYLES.FONT_SIZE_SMALL,
-    height: SHARED_STYLES.BUTTON_HEIGHT,
-    marginLeft: '0.5vw',
-    minWidth: '0',
-    padding: '2vh 3vw',
-  },
-  filterContainer: {
-    alignItems: 'center',
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
-    display: 'flex',
-    height: '7vh',
-    justifyContent: 'space-evenly',
-    margin: 'auto 1vw auto 0',
-    padding: '1vh 0',
-    width: '75%',
-  },
-  filterHeader: {
-    alignItems: 'flex-end',
-    display: 'flex',
-    height: '11vh',
-  },
-  filterInputContainer: {
-    alignItems: 'center',
-    display: 'flex',
-    justifyContent: 'space-evenly',
-  },
-  filterOptions: {
-    display: 'inline-flex',
-    justifyContent: 'space-around',
-    marginTop: '0.7vh',
+    fontSize: 15,
+    marginTop: 18,
+    padding: '12px 0',
     width: '100%',
   },
-  filterSubContainer: {
+  body: {
+    alignItems: 'flex-start',
+    display: 'grid',
+    gap: 20,
+    gridTemplateColumns: 'minmax(0, 1fr) 340px',
+  },
+  chip: {
     alignItems: 'center',
-    display: 'flex',
-    flexDirection: 'column',
+    backgroundColor: S.WHITE,
+    border: S.BORDER,
+    borderRadius: 999,
+    color: S.INK,
+    cursor: 'pointer',
+    display: 'inline-flex',
+    fontFamily: 'inherit',
+    fontSize: 13,
+    fontWeight: 700,
+    gap: 8,
+    padding: '8px 14px',
+    transition: 'background-color 120ms, border-color 120ms',
+    '&:hover': { borderColor: '#c9cdc9' },
+    '&:focus-visible': { outline: '2px solid ' + S.GREEN },
   },
-  flexHorizontal: {
-    display: 'flex',
-    height: '84vh',
+  chipDot: {
+    backgroundColor: '#d0d3d0',
+    borderRadius: '50%',
+    height: 8,
+    width: 8,
   },
-  flexVertical: {
+  chipOn: {
+    backgroundColor: S.DARK,
+    borderColor: S.DARK,
+    color: S.WHITE,
+    '&:hover': { borderColor: S.DARK },
+    '& $chipDot': { backgroundColor: S.GREEN },
+  },
+  dangerButton: {
+    backgroundColor: S.DANGER,
+    color: S.WHITE,
+    '&:hover': { backgroundColor: '#cf3c41' },
+  },
+  deleteItem: {
+    alignItems: 'center',
+    borderBottom: S.BORDER,
     display: 'flex',
-    flexDirection: 'column',
-    height: SHARED_STYLES.PAGE_HEIGHT,
-    margin: '0 1vw',
+    gap: 10,
+    justifyContent: 'space-between',
+    padding: '9px 2px',
+    '&:last-child': { borderBottom: 'none' },
+  },
+  deleteItemName: {
+    fontSize: 14,
+    fontWeight: 600,
     overflow: 'hidden',
-    position: 'relative',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
-  inputTextbox: {
-    width: '18vw',
+  deleteItemSongs: {
+    color: S.MUTED,
+    flexShrink: 0,
+    fontSize: 12,
   },
-  listContainer: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
+  deleteList: {
+    border: S.BORDER,
+    borderRadius: 12,
+    listStyle: 'none',
+    margin: '14px 0 0',
+    maxHeight: '34vh',
+    overflowY: 'auto',
+    padding: '2px 12px',
+  },
+  field: {
+    display: 'block',
+    marginTop: 14,
+  },
+  fieldLabel: {
+    color: S.MUTED,
+    display: 'block',
+    fontSize: 12,
+    fontWeight: 700,
+    letterSpacing: '0.04em',
+    marginBottom: 6,
+    textTransform: 'uppercase',
+  },
+  headerRow: {
+    alignItems: 'flex-end',
     display: 'flex',
-    flexDirection: 'column',
-    margin: '0 1vw 1vh 0',
-    textAlign: 'center',
-    width: '75%',
+    flexWrap: 'wrap',
+    gap: 16,
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+  headerButtons: {
+    display: 'flex',
+    gap: 8,
+  },
+  input: {
+    padding: '11px 14px',
+    width: '100%',
+  },
+  listCard: {
+    minHeight: '60vh',
+    overflow: 'hidden',
+  },
+  message: {
+    borderRadius: 12,
+    fontSize: 14,
+    fontWeight: 600,
+    marginTop: 14,
+    padding: '10px 14px',
   },
   messageError: {
-    color: 'red',
-    fontSize: SHARED_STYLES.FONT_SIZE_XLARGE,
-    fontWeight: 'bold',
+    backgroundColor: 'rgba(229, 72, 77, 0.10)',
+    color: '#b3262b',
   },
-  optionsMessage: {
-    color: '#666666',
-    fontSize: SHARED_STYLES.FONT_SIZE_SMALL,
-    padding: '0 2vw',
+  messageSuccess: {
+    backgroundColor: S.GREEN_TINT,
+    color: '#0f6b33',
   },
-  optionsTab: {
-    backgroundColor: 'white',
-    borderRadius: '0 0 ' + SHARED_STYLES.BORDER_RADIUS + ' ' + SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
-    marginBottom: '1vh',
-    textAlign: 'center',
-    width: '25%',
-  },
-  selectButton: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
-    fontSize: SHARED_STYLES.FONT_SIZE_SMALL,
-    height: SHARED_STYLES.BUTTON_HEIGHT,
-    minWidth: '0',
-    padding: '2vh 2vw',
-    whiteSpace: 'nowrap'
-  },
-  selectButtons: {
+  option: {
+    alignItems: 'flex-start',
+    cursor: 'pointer',
     display: 'flex',
-    justifyContent: 'space-evenly',
-    width: '40%',
+    gap: 10,
+    padding: '8px 0',
   },
-  settingsCheckbox: {
-    height: SHARED_STYLES.FONT_SIZE_XLARGE,
-    margin: '0',
-    padding: '1vh 0.5vw',
-    width: SHARED_STYLES.FONT_SIZE_XLARGE,
+  optionCheckbox: {
+    height: 16,
+    margin: '2px 0 0',
+    width: 16,
   },
-  settingsLabel: {
-    fontSize: SHARED_STYLES.FONT_SIZE_SMALL,
-    marginLeft: '1vw',
+  optionHint: {
+    color: S.MUTED,
+    fontSize: 12,
   },
-  tabHeader: {
-    fontSize: SHARED_STYLES.FONT_SIZE_HEADER,
+  optionLabel: {
+    fontSize: 14,
+    fontWeight: 600,
   },
-  tabList: {
+  options: {
+    marginTop: 10,
+  },
+  page: {
+    boxSizing: 'border-box',
+    margin: '0 auto',
+    maxWidth: 1400,
+    padding: '28px 32px 40px',
+  },
+  panel: {
+    padding: 20,
+    position: 'sticky',
+    top: 20,
+  },
+  panelText: {
+    color: S.MUTED,
+    fontSize: 14,
+    lineHeight: 1.5,
+    marginTop: 16,
+  },
+  searchBox: {
+    flex: '1 1 260px',
+    position: 'relative',
+  },
+  searchIcon: {
+    color: S.SUBTLE,
+    left: 14,
+    pointerEvents: 'none',
+    position: 'absolute',
+    top: '50%',
+    transform: 'translateY(-50%)',
+  },
+  searchInput: {
+    borderRadius: 999,
+    padding: '11px 16px 11px 40px',
+    width: '100%',
+  },
+  selectionBadge: {
+    backgroundColor: S.GREEN,
+    borderRadius: 999,
+    color: S.BLACK,
+    fontSize: 12,
+    fontWeight: 800,
+    marginLeft: 8,
+    padding: '2px 9px',
+  },
+  subtitle: {
+    color: S.MUTED,
+    fontSize: 15,
+    marginTop: 4,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: 800,
+    letterSpacing: '-0.03em',
+  },
+  toolbar: {
+    alignItems: 'center',
     display: 'flex',
-    marginBottom: '-0.2vh',
-    padding: 0,
-    width: '25%',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 16,
   },
-  textbox: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    borderWidth: '0.2vh',
-    fontSize: SHARED_STYLES.FONT_SIZE_LARGE,
-    padding: '1.2vh 1vw',
-  },
-  textInputDiv: {
-    display: 'flex',
-    justifyContent: 'center',
-    marginBottom: '2vh',
-  },
-  useRegexDiv: {
-    display: 'inline-flex',
-  }
 });
 
 const MESSAGE_TIMEOUT = 5000;
@@ -238,6 +238,7 @@ const MESSAGE_TIMEOUT = 5000;
 class Manager extends Component {
   constructor(props) {
     super(props);
+    this.state = { loadingStatus: null };
 
     if (SpotifyPlaylistManager.getAccessToken()) {
       SpotifyPlaylistManager.getPlaylistData(false, true).then(data => {
@@ -259,27 +260,26 @@ class Manager extends Component {
           this.filterPlaylists();
         });
       }).catch(error => {
+        this.clearLoadingInterval();
         this.setState({ error });
       });
     }
   }
 
+  componentWillUnmount = () => {
+    clearInterval(this.loadingInterval);
+  }
+
   componentDidMount = () => {
-    this.setState({
-      loadingInterval: setInterval(() => {
-        this.setState({
-          loadingProgress: SpotifyPlaylistManager.getLoadingProgress(),
-          loadingTotal: SpotifyPlaylistManager.getLoadingTotal()
-        });
-      }, 1000)
-    });
+    this.loadingInterval = setInterval(() => {
+      this.setState({ loadingStatus: SpotifyPlaylistManager.getLoadingStatus() });
+    }, 250);
   }
 
   clearLoadingInterval = () => {
-    clearInterval(this.state.loadingInterval);
+    clearInterval(this.loadingInterval);
     this.setState({
-      loadingProgress: null,
-      loadingTotal: null,
+      loadingStatus: null,
     });
   }
 
@@ -300,8 +300,8 @@ class Manager extends Component {
       const uris = [];
       this.state.selectedIndices.forEach(i => {
         this.state.songs[i].forEach(song => {
-          if (!song.isLocalFile) {
-            const uri = 'spotify:track:' + song.id;
+          if (!song.isLocalFile && song.uri) {
+            const uri = song.uri;
             if (uris.indexOf(uri) === -1 || !removeDups) {
               uris.push(uri);
             }
@@ -316,6 +316,8 @@ class Manager extends Component {
               this.notifyCreatedPlaylist(res, songs[0]);
             });
           });
+        }).catch(() => {
+          this.notifyError('Created playlist, but could not add all songs to it');
         });
       } else {
         this.notifyCreatedPlaylist(playlist, []);
@@ -334,19 +336,21 @@ class Manager extends Component {
   deletePlaylists = () => {
     if (this.state.selectedIndices.length > 0) {
       this.setState({deletedPlaylistsLoading: true});
-      const indices = this.state.selectedIndices.map(i => this.state.playlists[i].id);
-      SpotifyPlaylistManager.deletePlaylists(indices).then(() => {
-        let filteredPlaylists = filterDeletedPlaylists(indices, this.state.playlists);
+      const indices = this.state.selectedIndices;
+      const ids = indices.map(i => this.state.playlists[i].id);
+      SpotifyPlaylistManager.deletePlaylists(ids).then(() => {
+        // Remove by index from both arrays so playlists[i] and songs[i] stay in sync.
         this.setState({
-          playlists: filteredPlaylists,
+          deletedPlaylistsLoading: false,
+          playlists: filterDeletedPlaylists(indices, this.state.playlists),
           selectedIndices: [],
+          songs: filterDeletedPlaylists(indices, this.state.songs),
           visibleIndices: [],
+        }, () => {
+          // Filter after the state update so we don't render deleted playlists
+          this.filterPlaylists();
         });
-        // Filter after setting visibleIndices to empty so we don't try to render
-        // the already deleted playlists
-        this.filterPlaylists();
-        this.setState({deletedPlaylistsLoading: false});
-        this.notifyDeletedPlaylists(indices.length);
+        this.notifyDeletedPlaylists(ids.length);
       }).catch(e => {
         console.log(e);
         this.notifyError('Could not delete playlist(s)');
@@ -380,7 +384,13 @@ class Manager extends Component {
           .map(list => list[1])
       });
     } else {
-      const regex = input ? new RegExp(input.value) : new RegExp("");
+      let regex;
+      try {
+        regex = new RegExp(input ? input.value : '');
+      } catch (e) {
+        this.notifyError('Invalid regular expression');
+        return;
+      }
       this.setState({
         visibleIndices: this.state.playlists
           .map((playlist, i) => [playlist, i])
@@ -400,7 +410,7 @@ class Manager extends Component {
     this.state.songs.unshift(songs);
 
     this.setState({
-      createdPlaylistData: [playlist.name, playlist.tracks.total],
+      createdPlaylistData: [playlist.name, getTrackCount(playlist)],
       selectedIndices: this.state.selectedIndices.map(i => i + 1)
      });
 
@@ -452,12 +462,12 @@ class Manager extends Component {
    * filter for all monthly playlists, and use regex is set to true.
    */
   toggleFilterMonthly = () => {
+    const filterMonthly = !this.state.filterMonthly;
+    document.getElementById('filterInput').value = filterMonthly ? SOFT_MONTH_MATCH : '';
     this.setState({
-      filterMonthly: !this.state.filterMonthly,
-      filterWithRegex: !this.state.filterMonthly
-    });
-
-    document.getElementById('filterInput').value = SOFT_MONTH_MATCH;
+      filterMonthly,
+      filterWithRegex: filterMonthly,
+    }, this.filterPlaylists);
   }
 
   /**
@@ -541,165 +551,132 @@ class Manager extends Component {
 
   render() {
     const { classes } = this.props;
-
-    // Go back to Home screen to fetch the Spotify access token.
-    if (!this.state) {
-      return <LoadingIndicator />;
-    }
-
-    const { error, loadingProgress, loadingTotal, playlists, selectedIndices, visibleIndices } = this.state;
+    const { error, loadingStatus, playlists, selectedIndices, visibleIndices } = this.state;
 
     if (!SpotifyPlaylistManager.getAccessToken() || error) {
-      return <Login />;
-    } else if (loadingProgress || !playlists) {
-      return <ProgressIndicator progress={loadingProgress} total={loadingTotal} />;
+      return <SessionState error={error} />;
+    } else if (!playlists) {
+      return <ProgressIndicator status={loadingStatus} />;
     }
 
-    const createOptionsTab = this.renderCreateOptionsTab();
-    const deleteOptionsTab = this.renderDeleteOptionsTab();
+    const searchIcon = (
+      <svg className={classes.searchIcon} width='16' height='16' viewBox='0 0 24 24' fill='none'
+        stroke='currentColor' strokeWidth='2.2' strokeLinecap='round' aria-hidden='true'>
+        <circle cx='11' cy='11' r='7' /><path d='m20 20-3.5-3.5' />
+      </svg>
+    );
 
     return (
-      <>
-        <Tabs className={classes.flexVertical} defaultIndex={0}>
-          <div className={classes.filterHeader}>
-            <Paper elevation={1} className={classes.filterContainer}>
-              <div className={classes.filterSubContainer}>
-                <div className={classes.filterInputContainer}>
-                  <input id='filterInput' className={classes.textbox}
-                    onKeyDown={this.filterInputOnKeyDown} placeholder='Filter'/>
-                  <Button className={classes.filterButton} variant='contained'
-                    color='primary' onClick={this.filterPlaylists}>
-                      Filter
-                  </Button>
-                </div>
-                <div className={classes.filterOptions}>
-                  <div className={classes.useRegexDiv}>
-                    <input className={classes.settingsCheckbox} type='checkbox'
-                      checked={this.state.filterWithRegex}
-                      onChange={this.toggleFilterWithRegex} />
-                    <Typography className={classes.settingsLabel} variant='body1'>
-                      Use Regex
-                    </Typography>
-                  </div>
-                  <div className={classes.useRegexDiv}>
-                    <input className={classes.settingsCheckbox} type='checkbox'
-                      checked={this.state.filterMonthly}
-                      onChange={this.toggleFilterMonthly} />
-                    <Typography className={classes.settingsLabel} variant='body1'>
-                      Filter monthly playlists
-                    </Typography>
-                  </div>
-                </div>
-              </div>
-              <div className={classes.selectButtons}>
-                <Button className={classes.selectButton} variant='contained' color='secondary'
-                  onClick={this.selectAllPlaylists}>
-                  Select All </Button>
-                <Button className={classes.selectButton} variant='contained' color='secondary'
-                  onClick={this.unselectAllPlaylists}> Unselect All </Button>
-              </div>
-            </Paper>
-            <TabList className={classes.tabList}>
-              <Tab>
-                <Typography className={classes.tabHeader} variant='h6'>
-                  Create
-                </Typography>
-              </Tab>
-              <Tab>
-                <Typography className={classes.tabHeader} variant='h6'>
-                  Delete
-                </Typography>
-              </Tab>
+      <Tabs className={classes.page} defaultIndex={0}>
+        <div className={classes.headerRow}>
+          <div>
+            <Typography className={classes.title} variant='h1'>Playlist manager</Typography>
+            <Typography className={classes.subtitle} component='p'>
+              {playlists.length} playlists
+              {visibleIndices.length !== playlists.length ? ' · ' + visibleIndices.length + ' shown' : ''}
+              {selectedIndices.length > 0 ?
+                <span className={classes.selectionBadge}>{selectedIndices.length} selected</span> : null}
+            </Typography>
+          </div>
+          <div className={classes.headerButtons}>
+            <Button variant='outlined' onClick={this.selectAllPlaylists}>Select all shown</Button>
+            <Button variant='outlined' onClick={this.unselectAllPlaylists}
+              disabled={selectedIndices.length === 0}>Clear selection</Button>
+          </div>
+        </div>
+
+        <div className={classes.toolbar}>
+          <div className={classes.searchBox}>
+            {searchIcon}
+            <input id='filterInput' className={classes.searchInput} type='search'
+              aria-label='Filter playlists' placeholder='Filter playlists by name, then press Enter'
+              onKeyDown={this.filterInputOnKeyDown} />
+          </div>
+          <Button variant='contained' color='secondary' onClick={this.filterPlaylists}>Filter</Button>
+          <button type='button' aria-pressed={this.state.filterWithRegex}
+            className={[classes.chip, this.state.filterWithRegex ? classes.chipOn : ''].join(' ')}
+            onClick={this.toggleFilterWithRegex}>
+            <span className={classes.chipDot} />Regex
+          </button>
+          <button type='button' aria-pressed={this.state.filterMonthly}
+            className={[classes.chip, this.state.filterMonthly ? classes.chipOn : ''].join(' ')}
+            onClick={this.toggleFilterMonthly}>
+            <span className={classes.chipDot} />Monthly only
+          </button>
+        </div>
+
+        <div className={classes.body}>
+          <Paper elevation={1} className={classes.listCard}>
+            <PlaylistList
+              playlists={playlists}
+              selectedIndices={selectedIndices}
+              visibleIndices={visibleIndices}
+              togglePlaylist={this.togglePlaylist} />
+          </Paper>
+          <Paper elevation={3} className={classes.panel}>
+            <TabList>
+              <Tab>Create</Tab>
+              <Tab>Delete</Tab>
             </TabList>
-          </div>
-          <div className={classes.flexHorizontal}>
-            <Paper elevation={3} className={classes.listContainer}>
-              <PlaylistList
-                playlists={playlists}
-                selectedIndices={selectedIndices}
-                visibleIndices={visibleIndices}
-                togglePlaylist={this.togglePlaylist} />
-            </Paper>
-            <Paper elevation={3} className={classes.optionsTab}>
-              <TabPanel>
-                <div className={classes.createTabPanel}>
-                  {createOptionsTab}
-                </div>
-              </TabPanel>
-              <TabPanel>
-                <div className={classes.deleteTabPanel}>
-                  {deleteOptionsTab}
-                </div>
-              </TabPanel>
-            </Paper>
-          </div>
-        </Tabs>
-      </>
+            <TabPanel>{this.renderCreateOptionsTab()}</TabPanel>
+            <TabPanel>{this.renderDeleteOptionsTab()}</TabPanel>
+          </Paper>
+        </div>
+      </Tabs>
     );
   }
 
   renderCreateOptionsTab() {
     const { classes } = this.props;
-    const { createdPlaylistData, errorMessage } = this.state;
+    const { createdPlaylistData, errorMessage, selectedIndices } = this.state;
+    const options = [
+      ['shouldRemoveDuplicates', this.toggleRemoveDuplicates, 'Remove duplicates', 'Each song is added once'],
+      ['shouldMakePublic', this.toggleMakePublic, 'Public', 'Shown on your Spotify profile'],
+      ['shouldMakeCollaborative', this.toggleMakeCollaborative, 'Collaborative', 'Others can add songs (private only)'],
+    ];
 
     return (
       <>
-        <div>
-          <Typography className={classes.optionsMessage} variant='body1'>
-            Select playlists and edit the settings below to create
-            a custom combined playlist.
-          </Typography>
+        <Typography className={classes.panelText} component='p'>
+          Combine the songs of the selected playlists, in order, into a new playlist.
+        </Typography>
+        <label className={classes.field}>
+          <span className={classes.fieldLabel}>Name</span>
+          <input id='playlistNameInput' className={classes.input} type='text' placeholder='New Playlist' />
+        </label>
+        <label className={classes.field}>
+          <span className={classes.fieldLabel}>Description</span>
+          <textarea id='playlistDescriptionInput' rows='3' placeholder='Optional'
+            className={classes.input} style={{ resize: 'vertical' }} />
+        </label>
+        <div className={classes.options}>
+          {options.map(([key, toggle, label, hint]) => (
+            <label key={key} className={classes.option}>
+              <input className={classes.optionCheckbox} type='checkbox'
+                checked={this.state[key]} onChange={toggle} />
+              <span>
+                <span className={classes.optionLabel}>{label}</span>
+                <br /><span className={classes.optionHint}>{hint}</span>
+              </span>
+            </label>
+          ))}
         </div>
-        <div className={classes.checkboxDiv}>
-          <div className={classes.checkboxGroup}>
-            <input className={classes.settingsCheckbox} type='checkbox'
-              checked={this.state.shouldRemoveDuplicates}
-              onChange={this.toggleRemoveDuplicates} />
-            <Typography className={classes.settingsLabel} variant='body1'>
-              Remove Duplicates
-            </Typography>
-          </div>
-          <div className={classes.checkboxGroup}>
-            <input className={classes.settingsCheckbox} type='checkbox'
-              checked={this.state.shouldMakePublic}
-              onChange={this.toggleMakePublic} />
-            <Typography className={classes.settingsLabel} variant='body1'>
-              Make Public
-            </Typography>
-          </div>
-          <div className={classes.checkboxGroup}>
-            <input className={classes.settingsCheckbox} type='checkbox'
-              checked={this.state.shouldMakeCollaborative}
-              onChange={this.toggleMakeCollaborative} />
-            <Typography className={classes.settingsLabel} variant='body1'>
-              Make Collaborative
-            </Typography>
-          </div>
-        </div>
-        <div className={classes.textInputDiv}>
-           <input id='playlistNameInput' className={[classes.textbox, classes.inputTextbox].join(' ')}
-              onKeyDown={this.filterInputOnKeyDown} placeholder='New Playlist'/>
-        </div>
-        <div className={classes.textInputDiv}>
-          <textarea id='playlistDescriptionInput' rows='4' placeholder='Description'
-            className={[classes.textbox, classes.inputTextbox, classes.descriptionTextbox].join(' ')}
-            onKeyDown={this.filterInputOnKeyDown} />
-        </div>
-        <div className={classes.textInputDiv}>
-          <Button className={classes.actionButton} variant='contained' color='primary'
-            onClick={this.createPlaylist}> Create </Button>
-        </div>
+        <Button className={classes.actionButton} variant='contained' color='primary'
+          disabled={selectedIndices.length === 0} onClick={this.createPlaylist}>
+          {selectedIndices.length === 0 ? 'Select playlists to combine' :
+            'Create from ' + selectedIndices.length + ' playlist' + (selectedIndices.length === 1 ? '' : 's')}
+        </Button>
 
         {createdPlaylistData ?
-          <Typography className={classes.createdPlaylistMessage} variant='body1'>
-              {'Created ' + createdPlaylistData[0] + ' with ' + createdPlaylistData[1] +
-                ' song' + (createdPlaylistData[1] !== 1 ? 's.' : '.')}
-          </Typography> : null}
+          <div className={[classes.message, classes.messageSuccess].join(' ')} role='status'>
+            {'Created ' + createdPlaylistData[0] + ' with ' + createdPlaylistData[1] +
+              ' song' + (createdPlaylistData[1] !== 1 ? 's.' : '.')}
+          </div> : null}
 
         {errorMessage ?
-          <Typography className={classes.messageError} variant='body1'>
+          <div className={[classes.message, classes.messageError].join(' ')} role='alert'>
             {errorMessage}
-          </Typography> : null}
+          </div> : null}
       </>
     );
   }
@@ -711,54 +688,40 @@ class Manager extends Component {
 
     return (
       <>
-        <div>
-          <Typography className={classes.optionsMessage} variant='body1'>
-            Delete all the playlists you have selected.
-          </Typography>
-        </div>
-        <Typography className={classes.deletePlaylistTitle} variant='h4'>
-          Playlists to delete
+        <Typography className={classes.panelText} component='p'>
+          Removes the selected playlists from your Spotify library.
         </Typography>
         {anyPlaylistsSelected ?
-          <ul className={classes.deletePlaylistsList}>
-            {this.state.selectedIndices.map(i => {
-              let playlist = this.state.playlists[i];
+          <ul className={classes.deleteList}>
+            {selectedIndices.map(i => {
+              const playlist = this.state.playlists[i];
               return (
-                <li key={i} className={classes.deletePlaylistsItem}>
-                  <Typography className={classes.deletePlaylistsItemTitle} variant='body1'>
-                    {playlist.name}
-                  </Typography>
-                  <Typography className={classes.deletePlaylistsItemSongs} variant='body1'>
-                    ({playlist.tracks.total} songs)
-                  </Typography>
+                <li key={i} className={classes.deleteItem}>
+                  <span className={classes.deleteItemName} title={playlist.name}>{playlist.name}</span>
+                  <span className={classes.deleteItemSongs}>{getTrackCount(playlist)} songs</span>
                 </li>
               );
             })}
           </ul> :
-          <Typography className={classes.optionsMessage} variant='body1'>
+          <Typography className={classes.panelText} component='p' style={{ fontStyle: 'italic' }}>
             No playlists selected.
           </Typography>
         }
-        <div className={classes.deletePlaylistsBtnDiv}>
-          <Button className={classes.actionButton} variant='contained' color='primary'
-            disabled={!anyPlaylistsSelected} onClick={this.deletePlaylists}> Delete </Button>
-        </div>
-        <div className={classes.deletePlaylistsFooterDiv}>
-          {deletedPlaylistsLoading
-            ?  <LoadingIndicator scale={40} />
-            :  deletedPlaylistsCount
-                 ?
-                  <Typography className={classes.createdPlaylistMessage}
-                    variant='body1'>
-                    Deleted {deletedPlaylistsCount} playlist
-                    {deletedPlaylistsCount !== 1 ? 's' : ''}.
-                  </Typography>
-                : null}
-          {errorMessage ?
-            <Typography className={classes.messageError} variant='body1'>
-              {errorMessage}
-            </Typography> : null}
-        </div>
+        <Button className={[classes.actionButton, classes.dangerButton].join(' ')} variant='contained'
+          disabled={!anyPlaylistsSelected || deletedPlaylistsLoading} onClick={this.deletePlaylists}>
+          {deletedPlaylistsLoading ? 'Removing…' :
+            anyPlaylistsSelected ? 'Remove ' + selectedIndices.length + ' playlist' +
+              (selectedIndices.length === 1 ? '' : 's') : 'Remove playlists'}
+        </Button>
+        {deletedPlaylistsLoading ? <div style={{ marginTop: 14 }}><LoadingIndicator scale={28} /></div> : null}
+        {!deletedPlaylistsLoading && deletedPlaylistsCount ?
+          <div className={[classes.message, classes.messageSuccess].join(' ')} role='status'>
+            Removed {deletedPlaylistsCount} playlist{deletedPlaylistsCount !== 1 ? 's' : ''}.
+          </div> : null}
+        {errorMessage ?
+          <div className={[classes.message, classes.messageError].join(' ')} role='alert'>
+            {errorMessage}
+          </div> : null}
       </>
     );
   }

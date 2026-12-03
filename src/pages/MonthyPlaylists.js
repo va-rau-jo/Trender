@@ -1,165 +1,234 @@
 import React, { Component } from 'react';
 import { Paper, Typography, withStyles } from '@material-ui/core';
-import Divider from '@material-ui/core/Divider';
 
 import LoadingIndicator from '../components/LoadingIndicator';
-import Login from './Login';
+import SessionState from '../components/SessionState';
 import ProgressIndicator from '../components/ProgressIndicator';
-import { SHARED_STYLES } from '../utils/sharedStyles';
 import SpotifyPlaylistManager from '../utils/Spotify/SpotifyPlaylistManager';
 import Summary from '../components/MonthlyPlaylists/Summary';
 import SongInfoDialog from '../components/MonthlyPlaylists/SongInfoDialog';
+import { getPlaylistDate, SOFT_MONTH_MATCH } from '../utils/helpers';
+import { SHARED_STYLES as S } from '../utils/sharedStyles';
 
-import imagePlus from '../images/plus.png';
-import imageSubtract from '../images/subtract.png';
-
-/**
- * This is preferred over using an external css file for styling because React
- * components that are imported have their own classes that override CSS classes
- * in external files. The classes defined here will override the CSS classes
- * that the React components provide. The CSS will actually follow this!
- */
 const styles = () => ({
   compareBtn: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS_CIRCLE,
+    alignItems: 'center',
+    background: 'transparent',
+    border: '1px solid ' + S.LINE,
+    borderRadius: 999,
+    color: S.MUTED,
     cursor: 'pointer',
-    height: '30%',
-    padding: '0.5vw',
-    position: 'absolute',
-    right: '2vh',
-    top: '50%',
-    transform: 'translateY(-50%)',
-    transition: 'background-color 150ms',
-    '&:hover': {
-      backgroundColor: SHARED_STYLES.BUTTON_HOVER_COLOR
-    },
+    display: 'flex',
+    flexShrink: 0,
+    fontFamily: 'inherit',
+    fontSize: 11,
+    fontWeight: 800,
+    gap: 4,
+    letterSpacing: '0.04em',
+    opacity: 0,
+    padding: '3px 9px',
+    textTransform: 'uppercase',
+    transition: 'opacity 120ms, background-color 120ms',
+    '&:hover': { backgroundColor: S.GREEN, borderColor: S.GREEN, color: S.BLACK },
+    '&:focus-visible': { opacity: 1, outline: '2px solid ' + S.GREEN },
   },
-  compareBtnSelected: {
-    '&:hover': {
-      backgroundColor: '#efefef' // than the default to match the darker background
-    },
+  compareBtnActive: {
+    backgroundColor: S.GREEN,
+    borderColor: S.GREEN,
+    color: S.BLACK,
+    opacity: 1,
   },
   drawer: {
-    backgroundColor: 'white',
+    backgroundColor: S.WHITE,
+    borderRight: S.BORDER,
+    boxSizing: 'border-box',
+    flexShrink: 0,
     height: '100%',
-    overflowY: 'scroll',
-    width: '25vh',
+    overflowY: 'auto',
+    padding: '24px 12px',
+    width: 272,
+  },
+  drawerHeader: {
+    alignItems: 'baseline',
+    display: 'flex',
+    justifyContent: 'space-between',
+    padding: '0 10px 6px',
+  },
+  drawerHint: {
+    color: S.SUBTLE,
+    fontSize: 12,
+    lineHeight: 1.5,
+    padding: '0 10px 14px',
+  },
+  drawerTitle: {
+    fontSize: 18,
+    fontWeight: 800,
+    letterSpacing: '-0.01em',
+  },
+  emptyCard: {
+    maxWidth: 420,
+    padding: '32px 36px',
+    textAlign: 'center',
   },
   flex: {
     display: 'flex',
-    height: SHARED_STYLES.PAGE_HEIGHT,
+    height: '100vh',
   },
   flexVertical: {
     alignItems: 'center',
     display: 'flex',
-    flexDirection: 'column',
     height: '100%',
     justifyContent: 'center',
   },
+  main: {
+    flex: 1,
+    minWidth: 0,
+  },
+  monthCount: {
+    color: S.SUBTLE,
+    fontSize: 12,
+    fontVariantNumeric: 'tabular-nums',
+    marginLeft: 'auto',
+  },
   monthList: {
-    alignItems: 'center',
-    display: 'flex',
-    flexDirection: 'column',
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
   },
   monthListItem: {
+    alignItems: 'center',
+    borderRadius: 10,
+    cursor: 'pointer',
     display: 'flex',
-    justifyContent: 'center',
-    listStyle: 'none',
-    padding: '0.8vh',
+    gap: 8,
+    marginBottom: 2,
+    padding: '9px 8px 9px 12px',
     position: 'relative',
-    width: '-webkit-fill-available',
+    transition: 'background-color 120ms',
+    '&:hover': { backgroundColor: S.SURFACE_ALT },
+    '&:hover $compareBtn': { opacity: 1 },
+    '&:focus-visible': { outline: '2px solid ' + S.GREEN, outlineOffset: -2 },
   },
   monthName: {
-    fontSize: SHARED_STYLES.FONT_SIZE_LARGE,
+    fontSize: 14,
+    fontWeight: 600,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
-  noPlaylistsMessageDiv: {
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
-    display: 'flex',
-    justifyContent: 'center',
-    padding: '2vh 2vw',
-  },
-  noPlaylistsMessage: {
-    fontSize: SHARED_STYLES.FONT_SIZE_HEADER,
+  selectedCompareItem: {
+    backgroundColor: S.GREEN_TINT,
+    boxShadow: 'inset 0 0 0 1.5px ' + S.GREEN_DARK,
+    '&:hover': { backgroundColor: S.GREEN_TINT },
   },
   selectedPrimaryItem: {
-    backgroundColor: '#759fff',
-  },
-  selectedSecondaryItem: {
-    backgroundColor: '#fd7a7a',
-  },
-  summary: {
-    margin: '0 auto',
-    textAlign: 'center',
-    width: 'calc(100vw - 25vh)',
+    backgroundColor: S.DARK,
+    color: S.WHITE,
+    '&:hover': { backgroundColor: S.DARK_SURFACE },
+    '& $monthCount': { color: S.GREEN },
+    '&::before': {
+      backgroundColor: S.GREEN,
+      borderRadius: 3,
+      bottom: 9,
+      content: '""',
+      left: 4,
+      position: 'absolute',
+      top: 9,
+      width: 3,
+    },
   },
   yearGroup: {
-    margin: '1vh 0',
-    padding: '0',
+    marginBottom: 14,
   },
   yearLabel: {
-    fontSize: SHARED_STYLES.FONT_SIZE_HEADER,
-    fontWeight: 'bold',
-    marginLeft: '1vh',
+    color: S.SUBTLE,
+    fontSize: 12,
+    fontWeight: 800,
+    letterSpacing: '0.1em',
+    padding: '6px 12px',
   },
 });
 
 class MonthlyPlaylists extends Component {
   constructor(props) {
     super(props);
-    this.state = {songDialogOpen: false};
+    this.state = { songDialogOpen: false };
 
     if (SpotifyPlaylistManager.getAccessToken()) {
       SpotifyPlaylistManager.getPlaylistData(true, true).then(data => {
-        this.groupPlaylistsByYear(data['playlists'], data['songs']);
         this.clearLoadingInterval();
+        this.groupPlaylistsByYear(data['playlists'], data['songs']);
       }).catch(error => {
+        this.clearLoadingInterval();
         this.setState({ error });
       });
-
-      // Load the Spotify Web Player through a script tag
-      const script = document.createElement('script');
-      script.src = 'https://sdk.scdn.co/spotify-player.js';
-      script.async = true;
-      document.body.appendChild(script);
-
-      // Callback must be set here otherwise the function is not found by the Spotify API
-      window.onSpotifyWebPlaybackSDKReady = () => {
-        const player = new window.Spotify.Player({
-          name: 'Trender Spotify Player',
-          getOAuthToken: callback => {
-            callback(SpotifyPlaylistManager.getAccessToken());
-          },
-          volume: 0.1
-        });
-
-        this.setState({ spotifyPlayer: player });
-      }
     }
   }
 
   componentDidMount = () => {
-    this.setState({
-      loadingInterval: setInterval(() => {
-        this.setState({
-          loadingProgress: SpotifyPlaylistManager.getLoadingProgress(),
-          loadingTotal: SpotifyPlaylistManager.getLoadingTotal()
-        });
-      }, 1000)
-    });
+    this.loadingInterval = setInterval(() => {
+      this.setState({ loadingStatus: SpotifyPlaylistManager.getLoadingStatus() });
+    }, 250);
+
+    if (SpotifyPlaylistManager.getAccessToken()) {
+      this.loadSpotifyPlayer();
+    }
+  }
+
+  componentWillUnmount = () => {
+    this.unmounted = true;
+    clearInterval(this.loadingInterval);
+    if (this.state.spotifyPlayer) {
+      this.state.spotifyPlayer.disconnect();
+    }
+  }
+
+  /**
+   * Loads the Spotify Web Playback SDK (only once per page load) and creates
+   * a player. If the SDK was already loaded by an earlier visit to this page,
+   * the player is created right away since the SDK's ready callback won't fire
+   * again.
+   */
+  loadSpotifyPlayer = () => {
+    const createPlayer = () => {
+      if (this.unmounted) {
+        return;
+      }
+      const player = new window.Spotify.Player({
+        name: 'Trender Spotify Player',
+        getOAuthToken: callback => {
+          callback(SpotifyPlaylistManager.getAccessToken());
+        },
+        volume: 0.1
+      });
+      this.setState({ spotifyPlayer: player });
+    };
+
+    if (window.Spotify && window.Spotify.Player) {
+      createPlayer();
+      return;
+    }
+
+    // Callback must be set on window, the SDK calls it once it has loaded.
+    window.onSpotifyWebPlaybackSDKReady = createPlayer;
+
+    if (!document.getElementById('spotify-player-sdk')) {
+      const script = document.createElement('script');
+      script.id = 'spotify-player-sdk';
+      script.src = 'https://sdk.scdn.co/spotify-player.js';
+      script.async = true;
+      document.body.appendChild(script);
+    }
   }
 
   clearLoadingInterval = () => {
-    clearInterval(this.state.loadingInterval);
-    this.setState({
-      loadingProgress: null,
-      loadingTotal: null,
-    });
+    clearInterval(this.loadingInterval);
   }
 
   /**
    * Groups playlists by the year they were created. Each entry in the returned
    * array is in the form ['year', [playlist1, songs1], [playlist2, songs2]...]
+   * Also opens the most recent month by default.
    */
   groupPlaylistsByYear(playlists, songs) {
     let years = [];
@@ -179,43 +248,59 @@ class MonthlyPlaylists extends Component {
             years[years.length - 1][1].push([playlist, songs[i]]);
           }
         } else {
-          currentYear = defaultYear;
-          if (years[0] !== currentYear) {
-            years.unshift([currentYear, []]);
-            years[0][1].push([playlist, []]);
+          // Empty playlists have no added dates, so put them in the current
+          // year's group at the top (creating it once if needed).
+          if (years.length === 0 || years[0][0] !== defaultYear) {
+            years.unshift([defaultYear, []]);
+            if (currentYear === null) {
+              currentYear = defaultYear;
+            }
           }
+          years[0][1].push([playlist, []]);
         }
       });
     }
-    this.setState({ playlists: years });
+
+    // Flat list of months in display order, with each month's date.
+    const entries = [];
+    years.forEach(yearList => yearList[1].forEach(([playlist, playlistSongs]) => {
+      entries.push({ date: getPlaylistDate(playlistSongs), playlist, songs: playlistSongs });
+    }));
+
+    // Open the latest month by default (newest songs), falling back to the
+    // first playlist if none have songs.
+    const latest = entries.reduce((best, entry) =>
+      entry.date && (!best || !best.date || entry.date > best.date) ? entry : best, null);
+
+    this.setState({
+      compareId: undefined,
+      entries,
+      playlists: years,
+      selectedId: latest ? latest.playlist.id : (entries[0] ? entries[0].playlist.id : undefined),
+    });
+  }
+
+  getEntry(id) {
+    return id ? (this.state.entries || []).find(entry => entry.playlist.id === id) : undefined;
   }
 
   /**
-   * Extracts a playlist from the given year and month from the playlists state
-   * variable.
-   *
-   * @param {number} yearIndex The index of the outer array, [0] returns the playlists
-   * from the latest year.
-   * @param {number} monthIndex The index of the inner array, [0] returns the
-   * playlist from the latest month.
-   * @returns {JSON} A playlist object.
+   * The month before the given one: the latest month with an earlier date, or
+   * the next one in the list when dates are unknown.
    */
-  getPlaylistFromStateVar(yearIndex, monthIndex) {
-    return this.state.playlists[yearIndex][1][monthIndex][0];
-  }
-
-  /**
-   * Extracts the lists of songs from the given year and month from the
-   * playlists state variable.
-   *
-   * @param {number} yearIndex The index of the outer array, [0] returns the playlists
-   * from the latest year.
-   * @param {number} monthIndex The index of the inner array, [0] returns the100
-   * playlist from the latest month.
-   * @returns {Array} An array of song objects.
-   */
-  getSongsFromStateVar(yearIndex, monthIndex) {
-    return this.state.playlists[yearIndex][1][monthIndex][1];
+  getPreviousEntry(entry) {
+    const entries = this.state.entries || [];
+    if (!entry) {
+      return undefined;
+    }
+    if (entry.date) {
+      const earlier = entries.filter(other => other.date && other.date < entry.date);
+      if (earlier.length > 0) {
+        return earlier.reduce((best, other) => other.date > best.date ? other : best);
+      }
+      return undefined;
+    }
+    return entries[entries.indexOf(entry) + 1];
   }
 
   /**
@@ -252,7 +337,11 @@ class MonthlyPlaylists extends Component {
         if (removed && !removedDate && currSong) {
           const removedYear = j === 0 ? playlists[i - 1] : playlists[i];
           const removedMonth = j > 0 ? playlists[i][1][j - 1][0] : playlists[i - 1][1][removedYear[1].length - 1][0];
-          removedDate = removedMonth.name + ' ' + removedYear[0];
+          // Use "<Month> <year>" even when the playlist name already has a year
+          // (e.g. "November 2026") or extra words, so it reads well and
+          // getListenTime can parse it.
+          const monthMatch = removedMonth.name.match(new RegExp(SOFT_MONTH_MATCH));
+          removedDate = (monthMatch ? monthMatch[0] : removedMonth.name) + ' ' + removedYear[0];
         }
         prevSong = currSong;
       }
@@ -260,7 +349,8 @@ class MonthlyPlaylists extends Component {
   }
 
   openSongInfoDialog = (song) => {
-    const result = this.getSongAddedRemovedDate(song);
+    const result = this.getSongAddedRemovedDate(song) ||
+      { added: song.added_at, removed: undefined };
     this.setState({
       songDialogOpen: true,
       songDialogSong: song,
@@ -269,56 +359,72 @@ class MonthlyPlaylists extends Component {
     });
   }
 
-  /**
-   * Onclick handler for the list of monthly playlists. Should set the playlist to either the
-   * primary or secondary playlist so that 2 playlists can be compared. Calling update when already
-   * selected should unselect the playlist.
-   *
-   * @param {number} yearIndex The index of the outer array, [0] returns the playlists
-   * from the latest year.
-   * @param {number} monthIndex The index of the inner array, [0] returns the
-   * playlist from the latest month.
-   */
-  updateMonth = (yearIndex, monthIndex) => {
-    const { playlist1, playlist2 } = this.state;
-    const playlist = this.getPlaylistFromStateVar(yearIndex, monthIndex);
-
-    const isPrimary = playlist1 && (playlist.id === this.state.playlist1.id);
-    const isSecondary = playlist2 && (playlist.id === this.state.playlist2.id);
-
-    if (isPrimary) { // Remove selected playlist and set secondary to primary
-      this.setState({
-        playlist1: playlist2,
-        playlist2: undefined,
-        songs1: this.state.songs2,
-        songs2: undefined
-      });
-    } else if (isSecondary) { // Remove selected playlist from secondary
-      this.setState({ playlist2: undefined, songs2: undefined });
-    } else if (!playlist1) { // Add selected to primary
-      this.setState({ playlist1: playlist,songs1: this.getSongsFromStateVar(yearIndex, monthIndex) });
-    } else { // Add selected to secondary
-      this.setState({ playlist2: playlist, songs2: this.getSongsFromStateVar(yearIndex, monthIndex) });
-    }
+  /** Shows a single month. */
+  selectMonth = (id) => {
+    this.setState({
+      compareId: this.state.compareId === id ? undefined : this.state.compareId,
+      selectedId: id,
+    });
   }
 
-  /**
-   * Onclick for the compare button on playlists that are not the current one
-   * you have selected.
-   *
-   * @param {number} yearIndex The index of the outer array, [0] returns the playlists
-   * from the latest year.
-   * @param {number} monthIndex The index of the inner array, [0] returns the
-   * playlist from the latest month.
-   * @param {Event} event The onclick event, needed to prevent the click from
-   * registering on the actual list item.
-   */
-  updateCompareMonth = (yearIndex, monthIndex, event) => {
-    event.stopPropagation();
-    this.setState({
-      playlist2: this.getPlaylistFromStateVar(yearIndex, monthIndex),
-      songs2: this.getSongsFromStateVar(yearIndex, monthIndex),
-    });
+  /** Toggles comparing the selected month with the given month. */
+  toggleCompare = (id, event) => {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (id === this.state.selectedId) {
+      return;
+    }
+    this.setState({ compareId: this.state.compareId === id ? undefined : id });
+  }
+
+  renderDrawer() {
+    const { classes } = this.props;
+    const { compareId, entries, playlists, selectedId } = this.state;
+
+    return (
+      <nav className={classes.drawer} aria-label='Monthly playlists'>
+        <div className={classes.drawerHeader}>
+          <Typography className={classes.drawerTitle} component='h2'>Months</Typography>
+          <Typography className={classes.monthCount} component='span'>{entries.length}</Typography>
+        </div>
+        <Typography className={classes.drawerHint} component='p'>
+          Click a month to open it. Use “vs” to compare it side by side.
+        </Typography>
+        {/* Year list contains ['year', [[playlist1, songs1]... ] */}
+        {playlists.map((yearList, i) => (
+          <div key={i} className={classes.yearGroup}>
+            <Typography className={classes.yearLabel} component='h3'>{yearList[0]}</Typography>
+            <ul className={classes.monthList}>
+              {yearList[1].map(([playlist, songs]) => {
+                const isPrimary = playlist.id === selectedId;
+                const isCompare = playlist.id === compareId;
+                const liClass = [classes.monthListItem,
+                  isPrimary ? classes.selectedPrimaryItem : isCompare ? classes.selectedCompareItem : ''].join(' ');
+
+                return (
+                  <li key={playlist.id} className={liClass} tabIndex={0}
+                    aria-current={isPrimary ? 'true' : undefined}
+                    onClick={() => this.selectMonth(playlist.id)}
+                    onKeyDown={e => { if (e.key === 'Enter') { this.selectMonth(playlist.id); } }}>
+                    <span className={classes.monthName} title={playlist.name}>{playlist.name}</span>
+                    <span className={classes.monthCount}>{songs.length}</span>
+                    {isPrimary ? null :
+                      <button type='button'
+                        className={[classes.compareBtn, isCompare ? classes.compareBtnActive : ''].join(' ')}
+                        title={isCompare ? 'Stop comparing' : 'Compare with the open month'}
+                        aria-pressed={isCompare}
+                        onClick={e => this.toggleCompare(playlist.id, e)}>
+                        {isCompare ? '× vs' : 'vs'}
+                      </button>}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    );
   }
 
   render() {
@@ -328,86 +434,59 @@ class MonthlyPlaylists extends Component {
       return <LoadingIndicator />;
     }
 
-    const { error, loadingProgress, loadingTotal, playlists, playlist1, playlist2, spotifyPlayer,
-      songs1, songs2, songDialogOpen, songDialogSong, songFirstAdded, songRemoved } = this.state;
+    const { compareId, error, loadingStatus, playlists, selectedId, spotifyPlayer,
+      songDialogOpen, songDialogSong, songFirstAdded, songRemoved } = this.state;
 
     if (!SpotifyPlaylistManager.getAccessToken() || error) {
-      return <Login />
-    } else if (loadingProgress || !playlists) {
-      return <ProgressIndicator progress={loadingProgress} total={loadingTotal} />;
-    } else if (playlists) {
-      const playlist1Id = playlist1 ? playlist1.id : undefined;
-      const playlist2Id = playlist2 ? playlist2.id : undefined;
+      return <SessionState error={error} />;
+    }
+    if (!playlists) {
+      return <ProgressIndicator status={loadingStatus} />;
+    }
 
+    if (playlists.length === 0) {
       return (
         <div className={classes.flex}>
-          {playlists.length === 0 ? null :
-            <div className={classes.drawer}>
-              {/* Year list contains ['year', [[playlist1, songs1]... ] */}
-              {playlists.map((yearList, i) => (
-                  <div key={i}>
-                    {i !== 0 ? <Divider /> : null}
-                    <ul className={classes.yearGroup}>
-                      <Typography variant='h6' className={classes.yearLabel}>
-                        {yearList[0]}
-                      </Typography>
-                      <div className={classes.monthList}>
-                        {yearList[1].map((playlistGroup, j) => {
-                          const selectedPlaylist1 = playlistGroup[0].id === playlist1Id;
-                          const selectedPlaylist2 = playlistGroup[0].id === playlist2Id;
-                          const selected = selectedPlaylist1 || selectedPlaylist2;
-
-                          const liClass = [classes.monthListItem,
-                            (selectedPlaylist1 ? classes.selectedPrimaryItem :
-                              selectedPlaylist2 ? classes.selectedSecondaryItem : null)].join(' ');
-
-                          const imagePath = selected ? imageSubtract : imagePlus;
-                          const btnClass = !selected ? classes.compareBtn :
-                            [classes.compareBtn, classes.compareBtnSelected].join(' ');
-
-                          return (
-                            <li key={j} className={liClass}>
-                              <Typography className={classes.monthName} variant='body1'>
-                                {playlistGroup[0].name}
-                              </Typography>
-                              {!selected && playlist1 && playlist2 ? null :
-                                <img className={btnClass} src={imagePath} alt='compare'
-                                  onClick={() => { this.updateMonth(i, j) }} />
-                              }
-                            </li>
-                          );
-                        })}
-                      </div>
-                    </ul>
-                  </div>
-              ))}
-            </div>
-          }
-          <div className={classes.summary}>
-            {songs1 ?
-              <SongInfoDialog isOpen={songDialogOpen} song={songDialogSong}
-                songFirstAdded={songFirstAdded} songRemoved={songRemoved}
-                spotifyPlayer={spotifyPlayer}
-                onClose={() => {this.setState({songDialogOpen: false})}} />
-              : null}
-            {playlists.length === 0 ?
-              <div className={classes.flexVertical}>
-                <Paper className={classes.noPlaylistsMessageDiv} elevation={3}>
-                  <Typography className={classes.noPlaylistsMessage} varaint='h2'>
-                    Try creating a new playlist with a month name!
-                  </Typography>
-                </Paper>
-              </div>:
-              <Summary
-                openSongInfoDialog={this.openSongInfoDialog}
-                playlist1={playlist1}
-                songs1={songs1}
-                songs2={songs2} />
-            }
+          <div className={classes.flexVertical} style={{ width: '100%' }}>
+            <Paper className={classes.emptyCard} elevation={3}>
+              <Typography variant='h6' style={{ fontWeight: 800 }}>No monthly playlists found</Typography>
+              <Typography variant='body2' color='textSecondary' style={{ marginTop: 6 }}>
+                Try creating a playlist with a month in its name, like “January 2026”.
+              </Typography>
+            </Paper>
           </div>
         </div>
       );
     }
+
+    const primary = this.getEntry(selectedId);
+    const compare = this.getEntry(compareId);
+
+    return (
+      <div className={classes.flex}>
+        {this.renderDrawer()}
+        <main className={classes.main}>
+          {primary ?
+            <SongInfoDialog isOpen={songDialogOpen} song={songDialogSong}
+              songFirstAdded={songFirstAdded} songRemoved={songRemoved}
+              spotifyPlayer={spotifyPlayer}
+              onClose={() => { this.setState({ songDialogOpen: false }); }} />
+            : null}
+          {primary ?
+            <Summary
+              key={primary.playlist.id + '|' + (compare ? compare.playlist.id : '')}
+              compare={compare}
+              onClearCompare={() => this.setState({ compareId: undefined })}
+              onCompare={entry => this.setState({ compareId: entry.playlist.id })}
+              openSongInfoDialog={this.openSongInfoDialog}
+              previous={this.getPreviousEntry(primary)}
+              primary={primary} /> :
+            <div className={classes.flexVertical}>
+              <Typography color='textSecondary'>Pick a month on the left to see its songs.</Typography>
+            </div>}
+        </main>
+      </div>
+    );
   }
 }
 

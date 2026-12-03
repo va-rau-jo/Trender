@@ -1,108 +1,175 @@
 import React, { Component } from 'react';
-import {
-  Typography,
-  withStyles
-} from '@material-ui/core';
-import { isSongNew, verifyImageUrl } from '../../utils/helpers';
-import { SHARED_STYLES } from '../../utils/sharedStyles';
+import { Typography, withStyles } from '@material-ui/core';
+import { formatDuration, verifyImageUrl } from '../../utils/helpers';
+
+const FULL_COLUMNS = '36px 44px minmax(0, 1fr) 120px 56px';
+const COMPACT_COLUMNS = '30px 40px minmax(0, 1fr) 50px';
 
 const styles = () => ({
-  ellipsisText: {
-    margin: SHARED_STYLES.OVERLAY_TEXT_MARGIN,
+  art: {
+    backgroundColor: '#1c1c1c',
+    borderRadius: 6,
+    display: 'block',
+    height: 40,
+    objectFit: 'cover',
+    width: 40,
+  },
+  cell: {
+    color: '#6b6f6c',
+    fontSize: 13,
+    fontVariantNumeric: 'tabular-nums',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  newLabel: {
-    backgroundColor: 'red',
-    borderRadius: '1vw',
-    position: 'absolute',
-    right: '0.5vw',
+  empty: {
+    color: '#6b6f6c',
+    padding: '32px 16px',
     textAlign: 'center',
-    top: '0.75vh',
-    width: '25%',
   },
-  newLabelText: {
-    color: 'white',
-    fontSize: SHARED_STYLES.FONT_SIZE_SMALL,
-    userSelect: 'none',
+  header: {
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    backdropFilter: 'blur(4px)',
+    borderBottom: '1px solid #e6e8e6',
+    color: '#9a9e9b',
+    display: 'grid',
+    fontSize: 11,
+    fontWeight: 600,
+    gap: 12,
+    letterSpacing: '0.06em',
+    padding: '8px 12px',
+    position: 'sticky',
+    textTransform: 'uppercase',
+    top: 0,
+    zIndex: 1,
   },
-  songArtist: {
-    fontSize: SHARED_STYLES.FONT_SIZE_MED,
+  index: {
+    color: '#9a9e9b',
+    fontSize: 13,
+    fontVariantNumeric: 'tabular-nums',
+    textAlign: 'right',
   },
-  songItemDescription: {
-    backgroundColor: SHARED_STYLES.OVERLAY_COLOR,
-    borderRadius: '0 0 ' + SHARED_STYLES.LIST_ITEM_BORDER_RADIUS + ' ' + SHARED_STYLES.LIST_ITEM_BORDER_RADIUS,
-    bottom: '0',
+  list: {
+    listStyle: 'none',
+    margin: 0,
+    padding: '4px 0',
+  },
+  name: {
+    alignItems: 'center',
     display: 'flex',
-    flexDirection: 'column',
-    height: '25%',
-    justifyContent: 'center',
-    position: 'absolute',
-    width: '100%',
+    fontSize: 14,
+    fontWeight: 600,
+    gap: 8,
+    minWidth: 0,
   },
-  songList: {
-    margin: '0 1vw',
-    overflowX: 'scroll',
-    padding: '0',
-    transform: 'translateZ(0)',
+  nameText: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  songListImage: {
-    borderRadius: SHARED_STYLES.LIST_ITEM_BORDER_RADIUS,
-    height: '100%',
-    position: 'absolute',
-  },
-  songListItem: {
-    border: '0.75vh solid white',
-    borderRadius: SHARED_STYLES.LIST_ITEM_BORDER_RADIUS,
-    color: 'white',
+  row: {
+    alignItems: 'center',
+    borderRadius: 8,
     cursor: 'pointer',
-    display: 'inline-flex',
-    height: SHARED_STYLES.LIST_ITEM_SIZE,
-    position: 'relative',
-    userSelect: 'none',
-    width: SHARED_STYLES.LIST_ITEM_SIZE,
+    display: 'grid',
+    gap: 12,
+    margin: '0 4px',
+    padding: '6px 8px',
+    transition: 'background-color 120ms',
     '&:hover': {
-      backgroundColor: SHARED_STYLES.SELECT_BORDER_COLOR,
-      border: '0.75vh solid ' + SHARED_STYLES.SELECT_BORDER_COLOR,
+      backgroundColor: '#f2f4f2',
+    },
+    '&:focus-visible': {
+      outline: '2px solid #1ed760',
+      outlineOffset: -2,
     },
   },
-  songTitle: {
-    fontSize: SHARED_STYLES.FONT_SIZE_XLARGE,
+  rowRemoved: {
+    '& $art': { filter: 'grayscale(1)', opacity: 0.55 },
+    '& $nameText': { color: '#6b6f6c', textDecoration: 'line-through', textDecorationColor: '#bdbdbd' },
+  },
+  tag: {
+    borderRadius: 999,
+    flexShrink: 0,
+    fontSize: 10,
+    fontWeight: 700,
+    letterSpacing: '0.06em',
+    lineHeight: '16px',
+    padding: '0 7px',
+    textTransform: 'uppercase',
+  },
+  tagNew: {
+    backgroundColor: '#1ed760',
+    color: '#0b0b0b',
+  },
+  tagRemoved: {
+    backgroundColor: '#ffffff',
+    border: '1px solid #bdbdbd',
+    color: '#6b6f6c',
+  },
+  title: {
+    minWidth: 0,
   },
 });
 
+/**
+ * A compact, scannable list of songs (one row per song). Songs can be tagged
+ * as 'new' or 'removed' when two playlists are being compared.
+ */
 class SongList extends Component {
   render() {
-    const { classes, openDialog, songs, songsToCompare } = this.props;
-    const shouldDisplayNewLabel = songsToCompare !== undefined;
+    const { classes, compact, emptyMessage, onSongClick, songs, tags } = this.props;
+    const columns = compact ? COMPACT_COLUMNS : FULL_COLUMNS;
+
+    if (!songs || songs.length === 0) {
+      return (
+        <Typography className={classes.empty} variant='body2'>
+          {emptyMessage || 'No songs in this playlist'}
+        </Typography>
+      );
+    }
 
     return (
-      <ul className={classes.songList}>
-        {songs.map((song) => {
-          return (
-            <div className={classes.songListItem} key={song.uri} onClick={() => {openDialog(song)}}>
-              <img className={classes.songListImage} src={verifyImageUrl(song)} alt={song.name}/>
-              {shouldDisplayNewLabel && isSongNew(song, songsToCompare) ?
-                  <div className={classes.newLabel}>
-                    <Typography className={classes.newLabelText} variant='subtitle2'>
-                      NEW
-                    </Typography>
-                  </div> : null}
-              <div className={classes.songItemDescription}>
-                <Typography className={[classes.songTitle, classes.ellipsisText].join(' ')} variant='body2'>
-                  {song.name}
-                </Typography>
-                <Typography className={[classes.songArtist, classes.ellipsisText].join(' ')} variant='body2'>
-                  {song.artist}
-                </Typography>
-              </div>
-            </div>
+      <div>
+        <div className={classes.header} style={{ gridTemplateColumns: columns }} aria-hidden='true'>
+          <span style={{ textAlign: 'right' }}>#</span>
+          <span />
+          <span>Title</span>
+          {compact ? null : <span>Date added</span>}
+          <span style={{ textAlign: 'right' }}>Time</span>
+        </div>
+        <ul className={classes.list}>
+          {songs.map((song, i) => {
+            const tag = tags ? tags[song.uri] : undefined;
+            return (
+              <li key={(song.uri || song.name) + '-' + i}
+                className={[classes.row, tag === 'removed' ? classes.rowRemoved : ''].join(' ')}
+                style={{ gridTemplateColumns: columns }}
+                role='button' tabIndex={0}
+                onClick={() => onSongClick(song)}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSongClick(song); } }}>
+                <span className={classes.index}>{i + 1}</span>
+                <img className={classes.art} src={verifyImageUrl(song)} alt='' loading='lazy' />
+                <div className={classes.title}>
+                  <div className={classes.name}>
+                    <span className={classes.nameText} title={song.name}>{song.name || 'Unknown song'}</span>
+                    {tag === 'new' ? <span className={[classes.tag, classes.tagNew].join(' ')}>New</span> : null}
+                    {tag === 'removed' ? <span className={[classes.tag, classes.tagRemoved].join(' ')}>Removed</span> : null}
+                  </div>
+                  <div className={classes.cell} title={song.artist}>{song.artist || 'Unknown artist'}</div>
+                </div>
+                {compact ? null :
+                  <span className={classes.cell}>
+                    {song.added_at ? new Date(song.added_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}
+                  </span>}
+                <span className={classes.cell} style={{ textAlign: 'right' }}>
+                  {formatDuration(song.duration, true)}
+                </span>
+              </li>
             );
-          }
-        )}
-      </ul>
+          })}
+        </ul>
+      </div>
     );
   }
 }

@@ -1,205 +1,237 @@
 import React, { Component } from 'react';
-import {
-  Button,
-  Paper,
-  Typography,  withStyles } from '@material-ui/core';
-import { SHARED_STYLES } from '../utils/sharedStyles';
+import { Button, Typography, withStyles } from '@material-ui/core';
+import Logo from '../components/Logo';
+import { SHARED_STYLES as S } from '../utils/sharedStyles';
 import imageSpotify from '../images/spotify_white.png';
 
+const PERMISSION_GROUPS = [
+  {
+    title: 'Playlists',
+    items: [
+      ['playlist-read-private', 'Show your private playlists'],
+      ['playlist-read-collaborative', 'Show public and collaborative playlists'],
+      ['playlist-modify-private', 'Create and delete private playlists'],
+      ['playlist-modify-public', 'Create and delete public and collaborative playlists'],
+      ['user-library-modify', 'Remove playlists from your library'],
+    ],
+  },
+  {
+    title: 'Playback',
+    items: [
+      ['streaming', 'Stream music in the browser'],
+      ['app-remote-control', 'Play and pause music'],
+      ['user-modify-playback-state', 'Control playback'],
+      ['user-read-playback-state', 'Read what is playing'],
+      ['user-read-currently-playing', 'Read the current song'],
+      ['user-read-private', 'Check for Spotify Premium (needed for playback)'],
+      ['user-read-email', 'Identify your account'],
+    ],
+  },
+];
+
 const styles = () => ({
-  button: {
-    backgroundColor: SHARED_STYLES.SPOTIFY_GREEN,
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
-    color: 'white',
-    padding: '1.5vh 2vw',
-    width: 'fit-content',
-    '&:hover': {
-      backgroundColor: '#1ed35e'
-    }
-  },
-  buttonText: {
-    fontSize: '3vh',
-    fontWeight: 'bold',
-    paddingLeft: '1vw',
-  },
-  flex: {
+  brand: {
     alignItems: 'center',
     display: 'flex',
-    flexDirection: 'column',
-    height: SHARED_STYLES.PAGE_HEIGHT,
-    justifyContent: 'flex-end',
+    gap: 12,
   },
-  flexHorizontal: {
-    display: 'flex',
-    width: '100%',
+  brandName: {
+    color: S.WHITE,
+    fontSize: 22,
+    fontWeight: 800,
+    letterSpacing: '-0.02em',
   },
-  listItem: {
-    listStyle: 'none',
+  error: {
+    backgroundColor: 'rgba(229, 72, 77, 0.14)',
+    border: '1px solid rgba(229, 72, 77, 0.45)',
+    borderRadius: 12,
+    color: '#ffb4b6',
+    fontSize: 14,
+    marginBottom: 20,
+    padding: '10px 14px',
   },
-  permissionLabel: {
-    fontSize: SHARED_STYLES.FONT_SIZE_MED,
-    margin: '0 0 2vh 1vw',
-    whiteSpace: 'nowrap',
-  },
-  permissionName: {
-    fontSize: SHARED_STYLES.FONT_SIZE_XLARGE,
-    fontFamily: 'Consolas,Monaco,Lucida Console,Liberation Mono,DejaVu Sans Mono,Bitstream Vera Sans Mono,Courier New',
-    whiteSpace: 'nowrap',
-  },
-  permissionType: {
-    fontSize: SHARED_STYLES.FONT_SIZE_HEADER,
-    fontWeight: 'bold',
-  },
-  permissionsContainer: {
+  feature: {
     alignItems: 'center',
-    backgroundColor: '#DDDDDD',
-    borderRadius: SHARED_STYLES.BORDER_RADIUS,
+    color: S.ON_DARK_MUTED,
     display: 'flex',
-    flexDirection: 'column',
-    margin: '1vw',
-    padding: '1vh 1vw',
-    width: '50%',
+    fontSize: 15,
+    gap: 10,
+    marginTop: 10,
   },
-  permissionsDiv: {
-    alignItems: 'center',
-    backgroundColor: '#333333',
-    boxShadow: SHARED_STYLES.BOX_SHADOW_SCALED,
+  featureDot: {
+    backgroundColor: S.GREEN,
+    borderRadius: '50%',
+    flexShrink: 0,
+    height: 8,
+    width: 8,
+  },
+  group: {
+    marginTop: 22,
+  },
+  groupTitle: {
+    color: S.MUTED,
+    fontSize: 12,
+    fontWeight: 700,
+    letterSpacing: '0.1em',
+    marginBottom: 8,
+    textTransform: 'uppercase',
+  },
+  hero: {
+    boxSizing: 'border-box',
+    color: S.WHITE,
     display: 'flex',
+    flex: '1 1 56%',
     flexDirection: 'column',
-    margin: '2vh 0',
-    padding: '1vh 0',
+    justifyContent: 'space-between',
+    minHeight: '100vh',
+    padding: '40px 56px',
   },
-  permissionsList: {
-    margin: '2vh 0 0 0',
-    padding: '0 1vw',
+  heroBody: {
+    maxWidth: 560,
   },
-  spotifyIcon: {
-    height: '5vh',
+  headline: {
+    fontSize: 'clamp(36px, 4.4vw, 60px)',
+    fontWeight: 800,
+    letterSpacing: '-0.035em',
+    lineHeight: 1.04,
   },
-  title: {
-    color: SHARED_STYLES.SPOTIFY_GREEN,
-    fontSize: '3vh',
-    fontWeight: 'bold',
-    margin: '0.5vh 0'
-  }
+  headlineAccent: {
+    color: S.GREEN,
+  },
+  loginButton: {
+    fontSize: 17,
+    marginTop: 34,
+    padding: '14px 30px',
+  },
+  loginIcon: {
+    filter: 'brightness(0)',
+    height: 24,
+    marginRight: 10,
+  },
+  page: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    minHeight: '100vh',
+  },
+  panel: {
+    backgroundColor: S.WHITE,
+    boxSizing: 'border-box',
+    flex: '1 1 380px',
+    maxHeight: '100vh',
+    overflowY: 'auto',
+    padding: '48px 44px',
+  },
+  panelSub: {
+    color: S.MUTED,
+    fontSize: 14,
+    marginTop: 6,
+  },
+  panelTitle: {
+    fontSize: 22,
+    fontWeight: 800,
+    letterSpacing: '-0.01em',
+  },
+  permission: {
+    borderBottom: '1px solid ' + S.LINE,
+    padding: '10px 0',
+  },
+  permissionDesc: {
+    color: S.MUTED,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  scope: {
+    backgroundColor: S.SURFACE_ALT,
+    borderRadius: 6,
+    color: S.INK,
+    display: 'inline-block',
+    fontFamily: S.MONO,
+    fontSize: 12.5,
+    padding: '2px 8px',
+  },
+  sub: {
+    color: S.ON_DARK_MUTED,
+    fontSize: 18,
+    lineHeight: 1.55,
+    marginTop: 18,
+  },
+  tiny: {
+    color: '#6f6f6f',
+    fontSize: 12,
+  },
 });
 
 class Login extends Component {
   render() {
     const { classes } = this.props;
 
-    const redirect = window.location.href.includes('localhost')
-      ? 'http://localhost:8888/'
-      : 'https://spotify-trender-server.herokuapp.com';
+    // Spotify no longer allows "localhost" redirect URIs, so local development
+    // uses 127.0.0.1. Set REACT_APP_SERVER_URL to point at a deployed server.
+    const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    const redirect = process.env.REACT_APP_SERVER_URL ||
+      (isLocal ? 'http://127.0.0.1:8888/' : 'https://spotify-trender-server.herokuapp.com');
+
+    // Trender-Server sends errors back as #error=... (e.g. access_denied)
+    const loginError = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('error');
 
     return (
-      <div className={classes.flex}>
-        <Button className={classes.button} variant='contained' onClick={() => window.location.replace(redirect) }>
-          <img className={classes.spotifyIcon} src={imageSpotify} alt='spotify' />
-          <Typography className={classes.buttonText} variant='h6'>
-            Login with Spotify
-          </Typography>
-        </Button>
-        <Paper className={classes.permissionsDiv} elevation={3} >
-          <Typography className={classes.title} variant='h1'> PERMISSIONS </Typography>
-          <div className={classes.flexHorizontal}>
-            <div className={classes.permissionsContainer}>
-              <Typography className={classes.permissionType} variant='h2'>
-                Playlists
-              </Typography>
-              <ul className={classes.permissionsList}>
-                <li className={classes.listItem}>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'playlist-modify-private'
-                  </Typography>
-                  <Typography className={classes.permissionLabel} variant='body1'>
-                    - Required to create and delete private playlists
-                  </Typography>
-                </li>
-                <li className={classes.listItem}>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'playlist-read-collaborative'
-                  </Typography>
-                  <Typography className={classes.permissionLabel} variant='body1'>
-                    - Required to display public and collaborative playlists
-                  </Typography>
-                </li>
-                <li className={classes.listItem}>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'playlist-read-private'
-                  </Typography>
-                  <Typography className={classes.permissionLabel} variant='body1'>
-                    - Required to display your private playlists
-                  </Typography>
-                </li>
-                <li className={classes.listItem}>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'playlist-modify-public'
-                  </Typography>
-                  <Typography className={classes.permissionLabel} variant='body1'>
-                    - Required to create and delete public and collaborative playlists
-                  </Typography>
-                </li>
-              </ul>
-            </div>
-            <div className={classes.permissionsContainer}>
-              <Typography className={classes.permissionType} variant='h2'>
-                Playback
-              </Typography>
-              <ul className={classes.permissionsList}>
-                <li className={classes.listItem}>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'app-remote-control'
-                  </Typography>
-                  <Typography className={classes.permissionLabel} variant='body1'>
-                    - Required to play and pause music
-                  </Typography>
-                </li>
-                <li className={classes.listItem}>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'streaming'
-                  </Typography>
-                  <Typography className={classes.permissionLabel} variant='body1'>
-                    - Required to allow for streaming music
-                  </Typography>
-                </li>
-                <li className={classes.listItem}>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'user-modify-playback-state'
-                  </Typography>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'user-read-playback-state'
-                  </Typography>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'user-read-currently-playing'
-                  </Typography>
-                  <Typography className={classes.permissionLabel} variant='body1'>
-                    - All required for the Spotify playback to function properly.
-                  </Typography>
-                </li>
-                 <li className={classes.listItem}>
-                  <Typography className={classes.permissionName} variant='body1'>
-                    'user-read-private | user-read-email'
-                  </Typography>
-                  <Typography className={classes.permissionLabel} variant='body1'>
-                    - Required to check if the user has Spotify Premium (which is required for playback)
-                  </Typography>
-                </li>
-              </ul>
-            </div>
+      <div className={classes.page}>
+        <section className={[classes.hero, 'music-canvas-dark'].join(' ')}>
+          <div className={classes.brand}>
+            <Logo size={36} />
+            <Typography className={classes.brandName} component='span'>Trender</Typography>
           </div>
-        </Paper>
+
+          <div className={classes.heroBody}>
+            {loginError ?
+              <div className={classes.error} role='alert'>
+                Spotify login failed ({loginError}). Please try again.
+              </div> : null}
+            <Typography className={classes.headline} variant='h1'>
+              See how your music <span className={classes.headlineAccent}>changes</span>, month by month.
+            </Typography>
+            <Typography className={classes.sub} component='p'>
+              Trender reads your monthly Spotify playlists and shows what you added, what you dropped,
+              and how long each song stayed with you.
+            </Typography>
+            <div>
+              <div className={classes.feature}><span className={classes.featureDot} />Compare any two months side by side</div>
+              <div className={classes.feature}><span className={classes.featureDot} />Merge playlists or clean up old ones in bulk</div>
+            </div>
+            <Button className={classes.loginButton} variant='contained' color='primary' size='large'
+              onClick={() => window.location.replace(redirect)}>
+              <img className={classes.loginIcon} src={imageSpotify} alt='' />
+              Log in with Spotify
+            </Button>
+          </div>
+
+          <Typography className={classes.tiny} component='p'>
+            Trender isn’t affiliated with Spotify. Your data stays in your browser.
+          </Typography>
+        </section>
+
+        <section className={classes.panel} aria-labelledby='permissions-title'>
+          <Typography id='permissions-title' className={classes.panelTitle} variant='h2'>
+            What Trender asks for
+          </Typography>
+          <Typography className={classes.panelSub} component='p'>
+            Spotify will ask you to approve these permissions.
+          </Typography>
+          {PERMISSION_GROUPS.map(group => (
+            <div key={group.title} className={classes.group}>
+              <Typography className={classes.groupTitle} component='h3'>{group.title}</Typography>
+              {group.items.map(([scope, description]) => (
+                <div key={scope} className={classes.permission}>
+                  <span className={classes.scope}>{scope}</span>
+                  <Typography className={classes.permissionDesc} component='div'>{description}</Typography>
+                </div>
+              ))}
+            </div>
+          ))}
+        </section>
       </div>
     );
   }
 }
-
-// 'app-remote-control',
-//       'playlist-modify-private',
-//       'playlist-modify-public',
-//       'playlist-read-private',
-//       'streaming',
-//       'user-read-private'
 
 export default withStyles(styles)(Login);
