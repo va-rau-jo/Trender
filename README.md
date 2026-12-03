@@ -1,7 +1,17 @@
 # Trender
-Shows monthly trends on Spotify when using monthly playlists
 
-# Development
+## Functionality
+
+- If you create playlists monthly that have month names
+  - The songs will be displayed for each monthly playlist
+  - You can compare songs across monthly playlists
+  - You can play samples from songs in your playlists
+ 
+- Playlist Manager
+  - Allows for combining of playlists
+  - Allows for deletion of playlists through regex or text filtering
+
+## Development
 Instructions on setting up the Trender Server can be found [here](https://github.com/va-rau-jo/Trender-Server).
 
 Assuming you have the Trender Server correctly set up, navigate to this folder and run:
@@ -46,33 +56,12 @@ without a Spotify account or the server. Demo mode only exists in development bu
 - "Deleting" a playlist removes it from your library (`DELETE /me/library`), which needs the `user-library-modify` scope.
   Log out and back in once after updating so the new scope is granted.
 
-# Deployment
+## Deployment
 
-## Heroku
+### Heroku
 
 Deployment for both Trender and Trender-Server was done by connecting my GitHub master branch to the Heroku app.
 
 Image URLs had to be updated to imports for Heroku to find them.
 
 I also used [Kaffeine](http://kaffeine.herokuapp.com/) to ping both apps so they don't fall asleep.
-
-
-## Using Github Pages
-
-Github pages has weird problems with the BrowserRouter that I used to handle navigation on this React app. [This](https://github.com/rafgraph/spa-github-pages) supposedly solves the problem, but I couldn't get it to work.
-
-1. Set the homepage variable in `package.json` -> "homepage": "https://myusername.github.io/my-app"
-2. Install github pages -> `npm install --save gh-pages`
-3. Set the `predeploy` and `deploy` fields in package.json
- ~~~
- "scripts": {
-  + "predeploy": "npm run build",
-  + "deploy": "gh-pages deploy -d build",
-    "start": "react-scripts start",
-    "build": "react-scripts build",
- ~~~
-  - I've set the deploy branch to be `deploy` as it will override the contents of your master branch if you use master
-  
-4. Deploy the site with `npm run deploy`
-
-
