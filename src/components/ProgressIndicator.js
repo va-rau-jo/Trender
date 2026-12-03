@@ -118,10 +118,15 @@ class ProgressIndicator extends Component {
     let detailRight = '';
     if (loadingSongs) {
       detailLeft = format(status.songsLoaded) + ' of ' + format(status.songsExpected) + ' songs';
-      if (status.filteredOut) {
-        detailRight = format(status.filteredOut) + ' other playlist' +
-          (status.filteredOut === 1 ? '' : 's') + ' skipped';
+      const notes = [];
+      if (status.fromCache) {
+        notes.push(format(status.fromCache) + ' unchanged (cached)');
       }
+      if (status.filteredOut) {
+        notes.push(format(status.filteredOut) + ' other playlist' +
+          (status.filteredOut === 1 ? '' : 's') + ' skipped');
+      }
+      detailRight = notes.join(' · ');
     } else {
       detailLeft = 'Fetching your playlist library…';
     }

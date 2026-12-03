@@ -17,6 +17,17 @@ To point the client at a deployed server instead of the default, set `REACT_APP_
 REACT_APP_SERVER_URL=https://my-trender-server.example.com
 ```
 
+## Caching
+
+Spotify responses are cached so pages open instantly after the first load:
+
+- The list of playlists is kept in memory for 5 minutes.
+- Each playlist's songs are kept in memory and in the browser's IndexedDB, tagged with the playlist's
+  `snapshot_id`. Spotify changes that id whenever a playlist's contents change, so only changed playlists are
+  downloaded again, even after reloading the page.
+- **Refresh** (Monthly trends sidebar, Playlist manager header) reloads the playlist list right away.
+- Creating or removing playlists updates the cache, and logging out clears it.
+
 ## Demo mode
 
 Open **http://127.0.0.1:3000/home?demo** while running `npm start` to browse the app with generated sample playlists,

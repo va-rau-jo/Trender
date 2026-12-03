@@ -10,6 +10,7 @@ import { Tab, Tabs, TabList, TabPanel } from 'react-tabs';
 
 import LoadingIndicator from '../components/LoadingIndicator';
 import ProgressIndicator from '../components/ProgressIndicator';
+import RefreshButton from '../components/RefreshButton';
 import PlaylistList from '../components/Manager/PlaylistList';
 import SessionState from '../components/SessionState';
 import { SHARED_STYLES as S } from '../utils/sharedStyles';
@@ -238,42 +239,61 @@ const MESSAGE_TIMEOUT = 5000;
 class Manager extends Component {
   constructor(props) {
     super(props);
-    this.state = { loadingStatus: null };
-
-    if (SpotifyPlaylistManager.getAccessToken()) {
-      SpotifyPlaylistManager.getPlaylistData(false, true).then(data => {
-        this.setState({
-          filterMonthly: false,
-          filterWithRegex: false,
-          playlists: data['playlists'],
-          shouldMakeCollaborative: false,
-          shouldMakePublic: false,
-          shouldRemoveDuplicates: true,
-          songs: data['songs'],
-          // Indices of the playlists that have been selected.
-          selectedIndices: [],
-          // Indices of the playlists that are currently visible (through filtering).
-          visibleIndices: [],
-        }, () => {
-          // On initialization, will filter to show all playlists.
-          this.clearLoadingInterval();
-          this.filterPlaylists();
-        });
-      }).catch(error => {
-        this.clearLoadingInterval();
-        this.setState({ error });
-      });
-    }
+    this.state = {
+      filterMonthly: false,
+      filterWithRegex: false,
+      loadingStatus: null,
+      shouldMakeCollaborative: false,
+      shouldMakePublic: false,
+      shouldRemoveDuplicates: true,
+    };
   }
 
   componentWillUnmount = () => {
+    this.unmounted = true;
     clearInterval(this.loadingInterval);
   }
 
   componentDidMount = () => {
+    if (SpotifyPlaylistManager.getAccessToken()) {
+      this.loadPlaylists(false);
+    }
+  }
+
+  /**
+   * Loads all playlists and their songs. Unchanged playlists come from the
+   * cache; force skips the cache and reloads everything from Spotify.
+   */
+  loadPlaylists = (force) => {
+    clearInterval(this.loadingInterval);
     this.loadingInterval = setInterval(() => {
       this.setState({ loadingStatus: SpotifyPlaylistManager.getLoadingStatus() });
     }, 250);
+    this.setState({ error: undefined, playlists: undefined });
+
+    SpotifyPlaylistManager.getPlaylistData(false, true, { force }).then(data => {
+      if (this.unmounted) {
+        return;
+      }
+      this.setState({
+        fetchedAt: data.fetchedAt,
+        playlists: data['playlists'],
+        songs: data['songs'],
+        // Indices of the playlists that have been selected.
+        selectedIndices: [],
+        // Indices of the playlists that are currently visible (through filtering).
+        visibleIndices: [],
+      }, () => {
+        // Show all playlists (or apply the current filter).
+        this.clearLoadingInterval();
+        this.filterPlaylists();
+      });
+    }).catch(error => {
+      this.clearLoadingInterval();
+      if (!this.unmounted) {
+        this.setState({ error });
+      }
+    });
   }
 
   clearLoadingInterval = () => {
@@ -577,6 +597,9 @@ class Manager extends Component {
               {selectedIndices.length > 0 ?
                 <span className={classes.selectionBadge}>{selectedIndices.length} selected</span> : null}
             </Typography>
+            <div style={{ marginTop: 10 }}>
+              <RefreshButton fetchedAt={this.state.fetchedAt} onRefresh={() => this.loadPlaylists(true)} />
+            </div>
           </div>
           <div className={classes.headerButtons}>
             <Button variant='outlined' onClick={this.selectAllPlaylists}>Select all shown</Button>

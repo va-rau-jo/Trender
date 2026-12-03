@@ -86,7 +86,8 @@ function buildLibrary() {
   lists.reverse().forEach(({ d, songs }, index) => {
     const id = 'month' + index;
     const name = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
-    playlists.push({ id, images: [{ url: cover(1000 + index) }], items: { total: songs.length }, name });
+    playlists.push({ id, images: [{ url: cover(1000 + index) }], items: { total: songs.length }, name,
+      snapshot_id: 'demo-' + id + '-1' });
     items[id] = songs.map(song => ({
       added_at: song.added.toISOString(),
       is_local: false,
@@ -101,7 +102,8 @@ function buildLibrary() {
       is_local: false,
       item: makeTrack(5000 + index * 100 + i),
     }));
-    playlists.push({ id, images: [{ url: cover(2000 + index) }], items: { total: songs.length }, name });
+    playlists.push({ id, images: [{ url: cover(2000 + index) }], items: { total: songs.length }, name,
+      snapshot_id: 'demo-' + id + '-1' });
     items[id] = songs;
   });
 
@@ -149,7 +151,8 @@ export function enableDemoMode() {
     }
     if (path === 'me/playlists' && method === 'POST') {
       const body = JSON.parse(options.body || '{}');
-      const playlist = { id: 'new' + Date.now(), images: [], items: { total: 0 }, name: body.name };
+      const playlist = { id: 'new' + Date.now(), images: [], items: { total: 0 }, name: body.name,
+        snapshot_id: 'demo-new-' + Date.now() };
       library.playlists.unshift(playlist);
       library.items[playlist.id] = [];
       return json(playlist);
@@ -161,6 +164,11 @@ export function enableDemoMode() {
         JSON.parse(options.body || '{}').uris.forEach(uri => {
           list.push({ added_at: new Date().toISOString(), is_local: false, item: makeTrack(parseInt(uri.replace(/\D/g, ''), 10) || 1) });
         });
+        const changed = library.playlists.find(p => p.id === itemsMatch[1]);
+        if (changed) {
+          changed.snapshot_id = 'demo-' + changed.id + '-' + Date.now();
+          changed.items = { total: list.length };
+        }
         return json({ snapshot_id: 'demo' });
       }
       return json(page(list, url, 50));

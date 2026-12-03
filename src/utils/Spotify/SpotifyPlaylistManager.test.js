@@ -1,4 +1,4 @@
-import SpotifyPlaylistManager from './SpotifyPlaylistManager';
+import SpotifyPlaylistManager, { PLAYLIST_LIST_TTL } from './SpotifyPlaylistManager';
 
 const jsonResponse = (body, status = 200, headers = {}) => ({
   ok: status >= 200 && status < 300,
@@ -22,11 +22,13 @@ const item = (id, addedAt = '2021-01-01T00:00:00Z') => ({
 
 beforeEach(() => {
   SpotifyPlaylistManager.setAccessToken('token');
+  SpotifyPlaylistManager.clearCache();
   global.fetch = jest.fn();
 });
 
 afterEach(() => {
   delete global.fetch;
+  jest.restoreAllMocks();
 });
 
 describe('repeatedlyFetch', () => {
@@ -173,5 +175,86 @@ describe('helpers', () => {
     expect(SpotifyPlaylistManager.combineArtists([{ name: 'A' }])).toBe('A');
     expect(SpotifyPlaylistManager.combineArtists([{ name: 'A' }, { name: 'B' }])).toBe('A, B');
     expect(SpotifyPlaylistManager.combineArtists(undefined)).toBe('');
+  });
+});
+
+describe('caching', () => {
+  // A small library: two monthly playlists, each with one page of songs.
+  let library;
+  const listCalls = () => fetch.mock.calls
+    .filter(([url, options = {}]) => url.includes('/me/playlists') && !options.method).length;
+  const itemCalls = id => fetch.mock.calls.filter(([url]) => url.includes('/playlists/' + id + '/items')).length;
+
+  beforeEach(() => {
+    library = {
+      playlists: [
+        { id: 'p1', name: 'January', snapshot_id: 's1', items: { total: 1 } },
+        { id: 'p2', name: 'February', snapshot_id: 's2', items: { total: 1 } },
+      ],
+      songs: { p1: [item('a')], p2: [item('b')] },
+    };
+    fetch.mockImplementation(async (url, options = {}) => {
+      if (url.includes('/me/playlists') && (!options.method || options.method === 'GET')) {
+        return jsonResponse({ items: library.playlists, next: null });
+      }
+      const match = url.match(/playlists\/(p\d)\/items/);
+      if (match) {
+        return jsonResponse({ items: library.songs[match[1]], next: null });
+      }
+      return jsonResponse({ id: 'new', snapshot_id: 'n1' }, 201);
+    });
+  });
+
+  it('reuses the playlist list and songs on the next visit', async () => {
+    const first = await SpotifyPlaylistManager.getPlaylistData(true, true);
+    const second = await SpotifyPlaylistManager.getPlaylistData(true, true);
+
+    expect(second.songs).toEqual(first.songs);
+    expect(second.fetchedAt).toBe(first.fetchedAt);
+    expect(listCalls()).toBe(1);
+    expect(itemCalls('p1')).toBe(1);
+    expect(itemCalls('p2')).toBe(1);
+    expect(SpotifyPlaylistManager.getLoadingStatus().fromCache).toBe(2);
+  });
+
+  it('refreshes the list when forced or stale, but only refetches changed playlists', async () => {
+    await SpotifyPlaylistManager.getPlaylistData(true, true);
+
+    library.playlists[1] = { ...library.playlists[1], snapshot_id: 's2-changed', items: { total: 2 } };
+    library.songs.p2 = [item('b'), item('c')];
+
+    const refreshed = await SpotifyPlaylistManager.getPlaylistData(true, true, { force: true });
+    expect(listCalls()).toBe(2);
+    expect(itemCalls('p1')).toBe(1); // unchanged snapshot: from cache
+    expect(itemCalls('p2')).toBe(2); // new snapshot: refetched
+    expect(refreshed.songs[1].map(s => s.id)).toEqual(['b', 'c']);
+
+    // After the TTL the list is fetched again without forcing.
+    const now = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(now + PLAYLIST_LIST_TTL + 1);
+    await SpotifyPlaylistManager.getPlaylistData(true, true);
+    expect(listCalls()).toBe(3);
+    expect(itemCalls('p2')).toBe(2);
+  });
+
+  it('keeps the cached list in sync when playlists are created or removed', async () => {
+    await SpotifyPlaylistManager.getPlaylistData(false, true);
+
+    await SpotifyPlaylistManager.deletePlaylists(['p1']);
+    const afterDelete = await SpotifyPlaylistManager.getPlaylistData(false, true);
+    expect(afterDelete.playlists.map(p => p.id)).toEqual(['p2']);
+    expect(listCalls()).toBe(1); // updated in place, no refetch needed
+
+    await SpotifyPlaylistManager.createPlaylist('New', '', false, false);
+    await SpotifyPlaylistManager.getPlaylistData(false, true);
+    expect(listCalls()).toBe(2); // creating invalidates the cached list
+  });
+
+  it('clearCache forgets everything', async () => {
+    await SpotifyPlaylistManager.getPlaylistData(true, true);
+    await SpotifyPlaylistManager.clearCache();
+    await SpotifyPlaylistManager.getPlaylistData(true, true);
+    expect(listCalls()).toBe(2);
+    expect(itemCalls('p1')).toBe(2);
   });
 });

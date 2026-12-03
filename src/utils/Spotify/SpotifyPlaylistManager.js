@@ -1,4 +1,5 @@
 import { filterPlaylistsByMonth, getTrackCount } from '../helpers';
+import persistentCache from './cache';
 
 const BASE_URL = 'https://api.spotify.com/v1/';
 
@@ -20,6 +21,13 @@ const MAX_CONCURRENT_PLAYLISTS = 4;
 
 // How many times a rate limited (429) request is retried before giving up.
 const MAX_RETRIES = 3;
+
+// How long the list of playlists is reused before asking Spotify again.
+// Song lists are reused until the playlist's snapshot_id changes.
+export const PLAYLIST_LIST_TTL = 5 * 60 * 1000;
+
+// Bump when the shape of cached song objects changes, to ignore old entries.
+const CACHE_FORMAT = 1;
 
 const sleep = ms => new Promise(res => setTimeout(res, ms));
 
@@ -66,8 +74,13 @@ export default class SpotifyPlaylistManager {
    */
   static async addSongsToPlaylist(playlistId, songUris) {
     const url = BASE_URL + 'playlists/' + playlistId + '/items';
-    for (const uris of this.divideArray(songUris, SONGS_PER_ADD_REQUEST)) {
-      await this.request(url, { method: 'POST', body: JSON.stringify({ uris }) });
+    try {
+      for (const uris of this.divideArray(songUris, SONGS_PER_ADD_REQUEST)) {
+        await this.request(url, { method: 'POST', body: JSON.stringify({ uris }) });
+      }
+    } finally {
+      // The playlist's snapshot changed, so its cached list entry is stale.
+      this.invalidatePlaylistList();
     }
   }
 
@@ -80,8 +93,8 @@ export default class SpotifyPlaylistManager {
    * to true if the playlist is also public)
    * @returns {Promise} Resolves with the new playlist object.
    */
-  static createPlaylist(name, description, isPublic, collaborative) {
-    return this.request(BASE_URL + 'me/playlists', {
+  static async createPlaylist(name, description, isPublic, collaborative) {
+    const playlist = await this.request(BASE_URL + 'me/playlists', {
       method: 'POST',
       body: JSON.stringify({
         collaborative,
@@ -90,6 +103,8 @@ export default class SpotifyPlaylistManager {
         public: isPublic,
       }),
     });
+    this.invalidatePlaylistList();
+    return playlist;
   }
 
   /**
@@ -103,6 +118,12 @@ export default class SpotifyPlaylistManager {
     for (const chunk of this.divideArray(uris, URIS_PER_LIBRARY_REQUEST)) {
       const params = new URLSearchParams({ uris: chunk.join(',') });
       await this.request(BASE_URL + 'me/library?' + params, { method: 'DELETE' });
+      // Keep the cached list in sync with what was removed so far.
+      const removed = new Set(chunk.map(uri => uri.split(':').pop()));
+      if (this.playlistListCache) {
+        this.playlistListCache.items = this.playlistListCache.items.filter(p => !p || !removed.has(p.id));
+      }
+      removed.forEach(id => this.forgetPlaylistSongs(id));
     }
   }
 
@@ -114,16 +135,29 @@ export default class SpotifyPlaylistManager {
    * Gets the current user's playlists, and optionally the songs in each one.
    * @param {boolean} filterByMonth If true, only month-named playlists are kept.
    * @param {boolean} fetchSongs If true, also fetches each playlist's songs.
-   * @returns {Promise} Resolves with { playlists, songs } where songs[i] is the
-   * song list for playlists[i] (songs is only set when fetchSongs is true).
+   * @param {object} options { force: true } asks Spotify for the playlist list
+   * even if the cached list (PLAYLIST_LIST_TTL) is still fresh.
+   * @returns {Promise} Resolves with { playlists, songs, fetchedAt } where
+   * songs[i] is the song list for playlists[i] (only set when fetchSongs is
+   * true) and fetchedAt is when the playlist list was fetched.
    */
-  static async getPlaylistData(filterByMonth, fetchSongs) {
+  static async getPlaylistData(filterByMonth, fetchSongs, options = {}) {
     this.resetLoadingStatus();
-    let playlists = await this.repeatedlyFetch(BASE_URL + 'me/playlists', PLAYLISTS_PER_REQUEST,
-      (items, json) => {
-        this.loadingStatus.playlistsFound = items.length;
-        this.loadingStatus.playlistsTotal = json && typeof json.total === 'number' ? json.total : null;
-      });
+    const listCache = this.playlistListCache;
+    let playlists;
+    let fetchedAt;
+    if (!options.force && listCache && Date.now() - listCache.fetchedAt < PLAYLIST_LIST_TTL) {
+      playlists = listCache.items.slice();
+      fetchedAt = listCache.fetchedAt;
+    } else {
+      playlists = await this.repeatedlyFetch(BASE_URL + 'me/playlists', PLAYLISTS_PER_REQUEST,
+        (items, json) => {
+          this.loadingStatus.playlistsFound = items.length;
+          this.loadingStatus.playlistsTotal = json && typeof json.total === 'number' ? json.total : null;
+        });
+      fetchedAt = Date.now();
+      this.playlistListCache = { fetchedAt, items: playlists.slice() };
+    }
     // Spotify can return null entries for playlists that no longer exist.
     playlists = playlists.filter(Boolean);
     this.loadingStatus.playlistsFound = playlists.length;
@@ -133,10 +167,12 @@ export default class SpotifyPlaylistManager {
     }
 
     if (!fetchSongs) {
-      return { playlists };
+      return { fetchedAt, playlists };
     }
+    // Songs are reused per playlist while its snapshot_id is unchanged, even on
+    // a forced refresh: a new snapshot always means the contents changed.
     const songs = await this.getSongData(playlists);
-    return { playlists, songs };
+    return { fetchedAt, playlists, songs };
   }
 
   /**
@@ -146,13 +182,14 @@ export default class SpotifyPlaylistManager {
    * @returns {Promise} Resolves with an array where index i holds the song
    * objects for playlists[i], in playlist order.
    */
-  static async getSongData(playlists) {
+  static async getSongData(playlists, options = {}) {
     if (!this.loadingStatus) {
       this.resetLoadingStatus();
     }
     this.loadingTotal = playlists.length;
     this.loadingProgress = 0;
     Object.assign(this.loadingStatus, {
+      fromCache: 0,
       phase: 'songs',
       songsExpected: playlists.reduce((sum, p) => sum + getTrackCount(p), 0),
       songsLoaded: 0,
@@ -166,7 +203,7 @@ export default class SpotifyPlaylistManager {
         const i = next++;
         inProgress.add(playlists[i].name);
         this.loadingStatus.current = Array.from(inProgress);
-        songs[i] = await this.fetchPlaylistSongs(playlists[i]);
+        songs[i] = await this.fetchPlaylistSongs(playlists[i], options);
         inProgress.delete(playlists[i].name);
         this.loadingStatus.current = Array.from(inProgress);
         this.loadingStatus.songsLoaded += songs[i].length;
@@ -186,15 +223,32 @@ export default class SpotifyPlaylistManager {
    * @param {JSON} playlist A Spotify playlist object.
    * @returns {Promise<Array>} The playlist's songs, in playlist order.
    */
-  static async fetchPlaylistSongs(playlist) {
+  static async fetchPlaylistSongs(playlist, options = {}) {
     if (!playlist || (!playlist.items && !playlist.tracks) || getTrackCount(playlist) === 0) {
       return [];
+    }
+
+    // snapshot_id changes whenever the playlist's contents change, so a cached
+    // copy with the same snapshot is exactly what Spotify would return.
+    const snapshot = playlist.snapshot_id;
+    if (snapshot && !options.force) {
+      const cached = await this.getCachedSongs(playlist.id, snapshot);
+      if (cached) {
+        if (this.loadingStatus) {
+          this.loadingStatus.fromCache++;
+        }
+        return cached;
+      }
     }
 
     try {
       const url = BASE_URL + 'playlists/' + playlist.id + '/items';
       const items = await this.repeatedlyFetch(url, SONGS_PER_FETCH_REQUEST);
-      return items.map(entry => this.toSong(entry));
+      const songs = items.map(entry => this.toSong(entry));
+      if (snapshot) {
+        this.setCachedSongs(playlist.id, snapshot, songs);
+      }
+      return songs;
     } catch (status) {
       if (status === 403 || status === 404) {
         return [];
@@ -282,12 +336,61 @@ export default class SpotifyPlaylistManager {
       .substring(1);
   }
 
+  /**
+   * Returns the cached songs of a playlist if they were saved for the given
+   * snapshot (memory first, then IndexedDB). Returns undefined otherwise.
+   */
+  static async getCachedSongs(playlistId, snapshot) {
+    if (!this.songCache) {
+      this.songCache = new Map();
+    }
+    const inMemory = this.songCache.get(playlistId);
+    if (inMemory && inMemory.snapshot === snapshot) {
+      return inMemory.songs;
+    }
+    const stored = await persistentCache.get(playlistId);
+    if (stored && stored.format === CACHE_FORMAT && stored.snapshot === snapshot && Array.isArray(stored.songs)) {
+      this.songCache.set(playlistId, { snapshot, songs: stored.songs });
+      return stored.songs;
+    }
+    return undefined;
+  }
+
+  static setCachedSongs(playlistId, snapshot, songs) {
+    if (!this.songCache) {
+      this.songCache = new Map();
+    }
+    this.songCache.set(playlistId, { snapshot, songs });
+    // Fire and forget: a failed write only means a refetch next time.
+    persistentCache.set(playlistId, { format: CACHE_FORMAT, savedAt: Date.now(), snapshot, songs });
+  }
+
+  static forgetPlaylistSongs(playlistId) {
+    if (this.songCache) {
+      this.songCache.delete(playlistId);
+    }
+    persistentCache.delete(playlistId);
+  }
+
+  /** Makes the next getPlaylistData call ask Spotify for the playlist list. */
+  static invalidatePlaylistList() {
+    this.playlistListCache = null;
+  }
+
+  /** Forgets everything cached (memory and IndexedDB), e.g. on log out. */
+  static clearCache() {
+    this.playlistListCache = null;
+    this.songCache = new Map();
+    return persistentCache.clear();
+  }
+
   static resetLoadingStatus() {
     this.loadingProgress = 0;
     this.loadingTotal = undefined;
     this.loadingStatus = {
       current: [],
       filteredOut: 0,
+      fromCache: 0,
       phase: 'playlists',
       playlistsFound: 0,
       playlistsTotal: null,

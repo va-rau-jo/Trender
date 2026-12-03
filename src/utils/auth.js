@@ -43,4 +43,6 @@ export function clearAccessToken() {
     store.removeItem('trender_demo');
   }
   SpotifyPlaylistManager.setAccessToken(undefined);
+  // Cached playlists belong to this account; don't leave them for the next one.
+  SpotifyPlaylistManager.clearCache();
 }

@@ -4,6 +4,7 @@ import { Paper, Typography, withStyles } from '@material-ui/core';
 import LoadingIndicator from '../components/LoadingIndicator';
 import SessionState from '../components/SessionState';
 import ProgressIndicator from '../components/ProgressIndicator';
+import RefreshButton from '../components/RefreshButton';
 import SpotifyPlaylistManager from '../utils/Spotify/SpotifyPlaylistManager';
 import Summary from '../components/MonthlyPlaylists/Summary';
 import SongInfoDialog from '../components/MonthlyPlaylists/SongInfoDialog';
@@ -153,26 +154,39 @@ class MonthlyPlaylists extends Component {
   constructor(props) {
     super(props);
     this.state = { songDialogOpen: false };
-
-    if (SpotifyPlaylistManager.getAccessToken()) {
-      SpotifyPlaylistManager.getPlaylistData(true, true).then(data => {
-        this.clearLoadingInterval();
-        this.groupPlaylistsByYear(data['playlists'], data['songs']);
-      }).catch(error => {
-        this.clearLoadingInterval();
-        this.setState({ error });
-      });
-    }
   }
 
   componentDidMount = () => {
+    if (SpotifyPlaylistManager.getAccessToken()) {
+      this.loadPlaylists(false);
+      this.loadSpotifyPlayer();
+    }
+  }
+
+  /**
+   * Loads the monthly playlists and their songs. Unchanged playlists come from
+   * the cache; force skips the cache and reloads everything from Spotify.
+   */
+  loadPlaylists = (force) => {
+    clearInterval(this.loadingInterval);
     this.loadingInterval = setInterval(() => {
       this.setState({ loadingStatus: SpotifyPlaylistManager.getLoadingStatus() });
     }, 250);
+    this.setState({ error: undefined, playlists: undefined });
 
-    if (SpotifyPlaylistManager.getAccessToken()) {
-      this.loadSpotifyPlayer();
-    }
+    SpotifyPlaylistManager.getPlaylistData(true, true, { force }).then(data => {
+      if (this.unmounted) {
+        return;
+      }
+      this.clearLoadingInterval();
+      this.setState({ fetchedAt: data.fetchedAt });
+      this.groupPlaylistsByYear(data['playlists'], data['songs']);
+    }).catch(error => {
+      this.clearLoadingInterval();
+      if (!this.unmounted) {
+        this.setState({ error });
+      }
+    });
   }
 
   componentWillUnmount = () => {
@@ -272,11 +286,14 @@ class MonthlyPlaylists extends Component {
     const latest = entries.reduce((best, entry) =>
       entry.date && (!best || !best.date || entry.date > best.date) ? entry : best, null);
 
+    // Keep the open months when reloading, if they still exist.
+    const keep = id => (id && entries.some(entry => entry.playlist.id === id) ? id : undefined);
     this.setState({
-      compareId: undefined,
+      compareId: keep(this.state.compareId),
       entries,
       playlists: years,
-      selectedId: latest ? latest.playlist.id : (entries[0] ? entries[0].playlist.id : undefined),
+      selectedId: keep(this.state.selectedId) ||
+        (latest ? latest.playlist.id : (entries[0] ? entries[0].playlist.id : undefined)),
     });
   }
 
@@ -391,6 +408,9 @@ class MonthlyPlaylists extends Component {
         <Typography className={classes.drawerHint} component='p'>
           Click a month to open it. Use “vs” to compare it side by side.
         </Typography>
+        <div style={{ padding: '0 10px 16px' }}>
+          <RefreshButton fetchedAt={this.state.fetchedAt} onRefresh={() => this.loadPlaylists(true)} />
+        </div>
         {/* Year list contains ['year', [[playlist1, songs1]... ] */}
         {playlists.map((yearList, i) => (
           <div key={i} className={classes.yearGroup}>
